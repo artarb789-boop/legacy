@@ -1066,3 +1066,47 @@ v=Village.New();v.World.Hero.Give(Items.Axe,1,0,0,"sawyer");v.HP=1;v.Player=v.Fo
 v=Village.New();v.World.Hero.Give(Items.Axe,1);v.World.Hero.Wood=2;var old31=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();old31["Version"]=5;old31.Remove("Boxes");v=FromJson(old31.ToJsonString());
 Check(v.Upgraded&&v.World.Hero.Items.All(s=>s.Owner==null)&&v.Inside(chest31).Count()==2,"old world gets boxes and no stolen things");
 v.Player=chest31.At+new P(-1,0);v.Fetch(chest31,Lie(v,chest31,Items.Ore),1);v=Reload(v);Check(!v.Upgraded&&Lie(v,chest31,Items.Ore).Count==1&&Json(Reload(v))==Json(v),"boxes are not refilled");
+// Свидетели и возмещение.
+Being Role32(Village x,string role)=>x.Folks.First(n=>n.Role==role);
+Village Steal32(P bran,int ore,int club=0){var x=Village.New();Role32(x,"smith").At=bran;x.Player=chest31.At+new P(-1,0);if(ore>0&&!x.Fetch(chest31,Lie(x,chest31,Items.Ore),ore)||club>0&&!x.Fetch(chest31,Lie(x,chest31,Items.Club),club))throw new Exception("not stolen");return x;}
+Memory? Case32(Village x)=>x.Claim(Role32(x,"smith"));
+P facing32=new(13,12),behind32=new(18,8),far32=new(22,18);
+// Перед Браном, за стеной и в его отсутствие.
+v=Steal32(facing32,1);Check(v.Sees(facing32,v.Player)&&Case32(v) is {Life:0,Owner:"smith",Closed:<0} c32&&c32.Goods!.Single() is {Id:Items.Ore,Count:1}&&v.Journal[^1].Contains("видит Бран"),"smith sees the theft in front of him");
+v=Steal32(behind32,1);Check(behind32.Dist(v.Player)<5&&!v.Sees(behind32,v.Player)&&Case32(v)==null&&v.Journal[^1].Contains("Никто не видел"),"wall hides the theft");
+v=Steal32(far32,1);Meet(v,"smith");Check(Case32(v)==null&&v.Closed(Bran(v))==""&&!v.Greet(Bran(v)).Contains("украли")&&Ask(v,Bran(v),Village.Taken)==null,"absent owner knows nothing and trades");
+Check(v.Sees(new(17,10),new(13,12))&&v.Sees(new(13,12),new(17,10))&&!v.Sees(new(11,10),new(18,11))&&Enumerable.Range(0,400).All(i=>{P a=new(5+i%20,5+i/20),b=new(14,12);return v.Sees(a,b)==v.Sees(b,a);}),"sight has range and is mutual");
+// Подсказка до кражи совпадает с исходом и ничего не тратит.
+v=Village.New();v.Player=chest31.At+new P(-1,0);string hint32=v.Watch;Check(v.Turn==0&&hint32.Contains("Бран")&&v.Folks.All(n=>n.Memories.Count==0),"looking around is free");
+// Свидетель помнит сам и хозяину не рассказывает.
+v=Village.New();Role32(v,"smith").At=far32;var yara32=Role32(v,"villager");yara32.At=new(13,12);v.Player=chest31.At+new P(-1,0);v.Fetch(chest31,Lie(v,chest31,Items.Ore),1);
+Check(yara32.Memories.Single() is {Kind:Village.Taken,Life:0,Owner:"smith"}&&Case32(v)==null,"bystander remembers, no rumours");
+Meet(v,"villager");Check(v.Closed(yara32)==""&&v.Greet(yara32).Contains("вещи Брана")&&!v.Greet(yara32).Contains("вещи Брана"),"bystander says it once and still trades");
+// Отказ понятен, бесплатен и не мешает выйти из города.
+v=Steal32(facing32,2,1);Meet(v,"smith");Check(v.Greet(Bran(v)).Contains("без спроса")&&v.Greet(Bran(v)).Contains("За тобой железная руда ×2, дубинка ×1")&&v.Closed(Bran(v))!=""&&Free(v,()=>v.Deal(Bran(v),true,Items.Axe,0,1))&&!v.Wanted,"owner refuses and says why");
+Meet(v,"sawyer");Check(v.Closed(Zhdan(v))=="","other trader still deals");
+v=Out(v);Check(!v.Town,"theft from a chest never locks the gate");
+// Частичный возврат, загрузка, остаток.
+v=Steal32(facing32,2,1);v.Player=chest31.At+new P(-1,0);v.Stow(chest31,v.World.Hero.Items.First(s=>s.Id==Items.Ore),1);
+Check(Case32(v)!.Goods!.Sum(s=>s.Count)==2&&v.Closed(Bran(v))!="","partial return keeps the case open");
+v=Reload(v);Check(Json(Reload(v))==Json(v)&&Case32(v)!.Goods!.Count==2,"case survives reload");
+Meet(v,"smith");Check(v.Due(Bran(v))==0&&Ask(v,Bran(v),"pay")==null&&v.Say(Bran(v),"back").spent&&Case32(v)==null&&v.World.Hero.Items.Count==0&&v.Inside(chest31).Sum(s=>s.Count)==3,"return in person closes the case");
+Meet(v,"smith");Check(v.Greet(Bran(v)).Contains("улажено")&&Ask(v,Bran(v),"back")==null&&Ask(v,Bran(v),"pay")==null,"nothing is claimed twice");
+// Утраченное возмещают монетами. Оплаченная вещь больше не чужая.
+v=Steal32(facing32,2);v.Player=spotA;v.PutDown(Items.Ore,0,1,0,"smith");Meet(v,"smith");int purse32=Bran(v).Shop!.Money,due32=v.Due(Bran(v));
+Check(due32==Village.Worth(Items.Ore,0)&&Free(v,()=>v.Say(Bran(v),"pay").spent),"no money, no deal, nothing changes");
+v.World.Hero.Money=due32+1;Check(v.Say(Bran(v),"pay").spent&&v.World.Hero.Money==1&&Bran(v).Shop!.Money==purse32+due32&&Case32(v)!.Goods!.Single().Count==1&&v.Piles(spotA).Single().Owner==null,"lost part is paid for");
+Meet(v,"smith");Check(v.Say(Bran(v),"back").spent&&Case32(v)==null,"payment and return close one case");
+Bran(v).At=spotA+new P(2,0);v.Player=spotA;Check(v.Use(spotA)&&v.World.Hero.Items.Single().Owner==null&&Case32(v)==null,"paid thing is the hero's own");
+// Ту же вещь подняли с земли на глазах: второй раз не считается. Новая кража — новое дело.
+v=Steal32(facing32,1);v.Player=chest31.At+new P(-1,0);v.PutDown(Items.Ore,0,1,0,"smith");Bran(v).At=facing32;v.PickUp(v.Player,Items.Ore,0,1,0,"smith");Check(Case32(v)!.Goods!.Single().Count==1&&Bran(v).Memories.Count==1,"same thing is not charged twice");
+v.Stow(chest31,v.World.Hero.Items.Single(),1);Bran(v).At=facing32;v.Fetch(chest31,Lie(v,chest31,Items.Ore),1);Meet(v,"smith");Check(Bran(v).Memories.Count==2&&v.Greet(Bran(v)).Contains("снова"),"new theft is a new case");
+// Наследник не виноват, может вернуть вещь прежнего героя.
+v.World.Hero.Lose(Items.Ore,1,0,0,"smith");v=Reload(v);v.Next();Meet(v,"smith");Check(Case32(v)==null&&v.Closed(Bran(v))==""&&v.Greet(Bran(v)).Contains("не ты"),"heir is not guilty");
+v.World.Hero.Give(Items.Ore,1,0,0,"smith");Check(v.Say(Bran(v),"back").spent&&Bran(v).Memories.All(m=>m.Closed>=0),"heir returns it and the old case is closed");
+// Хозяин узнаёт вещь в руке, но вора не знает.
+v=Steal32(far32,0,1);v.Wield(Items.Club);Meet(v,"smith");string known32=v.Greet(Bran(v));Check(known32.Contains("вещь моя")&&known32.Contains("не знаю")&&v.Closed(Bran(v))==""&&Bran(v).Memories.Count==0,"owner knows the thing, not the thief");
+Check(v.Say(Bran(v),"back").line.Contains("не знаю")&&v.World.Hero.Hand==null&&v.World.Hero.Items.Count==0&&Bran(v).Memories.Count==0,"quiet return raises no case");
+// Ждан: у склада есть место, которого не видно от штабеля.
+v=Village.New();Zhdan(v).At=new(8,42);v.Player=store31.At+new P(1,0);bool blind32=v.Watchers.All(n=>n.Role!="sawyer");Zhdan(v).At=new(10,40);Check(blind32&&v.Watchers.Any(n=>n.Role=="sawyer"),"sawyer can be robbed only from his blind side");
+v.Fetch(store31,Lie(v,store31,Items.Wood),2);v.World.Hero.Spend(Items.Wood,2);v.World.Hero.Money=9;Meet(v,"sawyer");Check(v.Closed(Zhdan(v))!=""&&Ask(v,Zhdan(v),"lesson")!.Ready&&v.Due(Zhdan(v))==4&&v.Say(Zhdan(v),"pay").spent&&v.Claim(Zhdan(v))==null&&v.World.Hero.Money==5,"sawyer is repaid for used timber");

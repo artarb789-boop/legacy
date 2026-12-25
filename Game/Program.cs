@@ -205,6 +205,11 @@ class App {
    world.Fetch(Property.Boxes[0],world.Inside(Property.Boxes[0]).Last(),2);view.OpenBox(world,Property.Boxes[0]);view.BagKey(world,65);view.BagKey(world,13);Shot("ChestReturn");
    world.Player=new(23,40);world.Stow(Property.Boxes[2],kit.Items.First(s=>s.Id==Items.Wood),1);view.OpenBox(world,Property.Boxes[2]);view.BagKey(world,13);Shot("ChestCommon");
    world.PutDown(Items.Ore,0,1,0,"smith");overlay="";Shot("ChestGround");
+   world=Village.New();kit=world.World.Hero;world.Player=new(17,10);world.Fetch(Property.Boxes[0],world.Inside(Property.Boxes[0]).Last(),2);world.Fetch(Property.Boxes[0],world.Inside(Property.Boxes[0]).First(),1);
+   var victim=world.Folks.First(n=>n.Role=="smith");world.PutDown(Items.Ore,0,1,0,"smith");world.Player=victim.At+new P(1,0);kit.Money=2;overlay="talk";view.OpenTalk(world,victim);Shot("OwnerFirst");
+   victim.Remember("theft",0,0,1);world.Sword=Village.Table;view.OpenTalk(world,victim);view.TalkKey(world,40);Shot("OwnerRefuses");
+   overlay="trade";view.OpenTrade(victim);Shot("OwnerTrade");
+   overlay="bag";world.Player=new(17,10);victim.At=new(22,18);view.OpenBox(world,Property.Boxes[1]);view.OpenBag();view.BagKey(world,68);Shot("Unseen");overlay="";
    overlay="";return;
   }
   try{

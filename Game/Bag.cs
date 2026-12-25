@@ -18,7 +18,7 @@ partial class View {
  static string Claim(Stack s)=>s.Owner==null?"":$" Чужое, хозяин {Property.Name(s.Owner)}: он не купит и не починит.";
  static List<Entry> Inside(Village v,Box b)=>[..v.Inside(b).Select(s=>{
   int n=s.Count,fit=Math.Min(n,v.World.Hero.Fits(s.Id));
-  string why=!v.Reach(b)?"Встань вплотную к сундуку.":fit==0?"Нет места. Сначала что-нибудь положи.":"",take=s.Owner!=null?"Украсть":"Взять",cost=s.Owner!=null?$"1 ход, вещь останется чужой: {Property.Name(s.Owner)}":"1 ход";
+  string why=!v.Reach(b)?"Встань вплотную к сундуку.":fit==0?"Нет места. Сначала что-нибудь положи.":"",take=s.Owner!=null?"Украсть":"Взять",cost=s.Owner!=null?"1 ход, "+v.Watch:"1 ход";
   Row all=new(fit==0||fit==n?take+(n>1?" все "+n:""):$"{take} {fit} из {n}",cost,why,x=>x.Fetch(b,s,n));
   return new Entry(s.Title,"×"+n+(s.Owner!=null?" чужое":""),Items.About(s.Id,s.Quality,s.Wear)+Weight(s.Info)+Claim(s),n>1&&fit!=1?[all,new(take+" одну единицу",cost,why,x=>x.Fetch(b,s,1))]:[all],s.Owner!=null);
  })];
@@ -67,10 +67,10 @@ partial class View {
   return list;
  }
  static Row[] Lift(Village v,Loot s){
-  var (p,id,q,n,w,o)=(s.At,s.Id,s.Quality,s.Count,s.Wear,s.Owner);string grab=o!=null?"Взять чужое: ":"Взять ";int fit=Math.Min(n,v.World.Hero.Fits(id));
+  var (p,id,q,n,w,o)=(s.At,s.Id,s.Quality,s.Count,s.Wear,s.Owner);string grab=o!=null?"Взять чужое: ":"Взять ",cost=o!=null?"1 ход, "+v.Watch:"1 ход";int fit=Math.Min(n,v.World.Hero.Fits(id));
   string far=p.Dist(v.Player)>1?"Встань рядом по прямой.":fit==0?"Нет места. Сначала что-нибудь положи.":"";
-  Row all=new(fit==0||fit==n?grab+(n>1?"все "+n:"с земли"):$"{grab}{fit} из {n}","1 ход",far,x=>x.PickUp(p,id,q,n,w,o));
-  return n>1&&fit!=1?[all,new(grab+"одну единицу","1 ход",far,x=>x.PickUp(p,id,q,1,w,o))]:[all];
+  Row all=new(fit==0||fit==n?grab+(n>1?"все "+n:"с земли"):$"{grab}{fit} из {n}",cost,far,x=>x.PickUp(p,id,q,n,w,o));
+  return n>1&&fit!=1?[all,new(grab+"одну единицу",cost,far,x=>x.PickUp(p,id,q,1,w,o))]:[all];
  }
  List<Entry> Side(Village v,int side)=>chest is Box b?side==0?Stowable(v,b):Inside(v,b):side==0?Carried(v):Around(v);
  Entry? Chosen(Village v){

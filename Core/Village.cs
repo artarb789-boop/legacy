@@ -32,6 +32,9 @@ public sealed class Memory {
  public int Turn {get;set;}
  public int Closed {get;set;}=-1;
  public List<int> Heard {get;set;}=[];
+ // Для взятого без спроса: чьи вещи и что ещё не возвращено.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Owner {get;set;}
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Stack>? Goods {get;set;}
 }
 // Прежний формат памяти Брана. Нужен только для чтения старых сохранений.
 public sealed class Theft {
@@ -169,7 +172,8 @@ public sealed partial class Village : IJsonOnDeserialized {
   pile.Count-=take;if(pile.Count==0)Ground.Remove(pile);
   if(Town&&from==Cache&&!Piles(Cache).Any())Cached=false;
   if(id==Items.Coin)World.Hero.Money+=take;else World.Hero.Give(id,take,quality,wear,owner);
-  Add($"Поднято: {Items.Title(id,quality,wear).ToLower()} ×{take}. {(owner!=null?Property.Whose(owner)+" ":"")}{Burden}");Advance();return true;
+  string seen=owner==null?"":Property.Whose(owner)+" "+Witnessed(owner,id,quality,take,true);
+  Add($"Поднято: {Items.Title(id,quality,wear).ToLower()} ×{take}. {seen}{Burden}");Advance();return true;
  }
  // Что возьмёт E: первая стопка, для которой есть место. Чужое так не берут, для него нужен явный выбор.
  Loot? Handy(P p)=>Piles(p).Where(s=>s.Owner==null) is var free&&free.FirstOrDefault(s=>World.Hero.Fits(s.Id)>0) is Loot fit?fit:free.FirstOrDefault();
@@ -436,6 +440,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  void Reminisce(Being a){if(!Wanted&&a.Recall(Id) is Memory m)Add(Story(a,m));}
  string Story(Being a,Memory m){
   bool own=m.Life==Id;string name=World.Lives[m.Life].Name;
+  if(m.Kind==Taken)return Account(a,m);
   if(m.Kind=="return")
    return own?$"Лев: «Помню ход {m.Turn}: ты возвращаешь мне клинок».":$"Лев: «Ход {m.Turn}, мне вернули меч. Имя помню — {name}. К тебе вопросов нет».";
   string again=a.Memories.First(x=>x.Kind==m.Kind&&x.Life==m.Life)!=m?"снова ":"";

@@ -3,7 +3,9 @@ partial class View {
  Being? partner;
  string speech="";
  int answer;
- const int AnswerTop=390,AnswerLine=36;
+ const int AnswerTop=390;
+ // Когда ответов много, строки плотнее, чтобы не закрыть подсказку.
+ static int AnswerLine(int count)=>Math.Min(36,258/count);
  public Being? Partner=>partner;
  // Приветствие может отметить воспоминание рассказанным, поэтому после открытия мир сохраняют.
  public void OpenTalk(Village v,Being a){partner=a;speech=v.Greet(a);answer=0;}
@@ -27,7 +29,7 @@ partial class View {
  }
  public (bool spent,bool close) TalkClick(Village v,int x,int y,bool right){
   if(x<244||x>1036||y<93||y>703)return (false,!right);
-  int at=(y-AnswerTop)/AnswerLine;
+  int at=(y-AnswerTop)/AnswerLine(v.Replies(partner!).Count);
   if(right||y<AnswerTop||at>=v.Replies(partner!).Count)return (false,false);
   answer=at;return Reply(v);
  }
@@ -37,11 +39,12 @@ partial class View {
   Wrap(284,200,speech,700,18,Paper);
   R(284,374,704,1,Edge);
   var list=v.Replies(a);answer=Math.Clamp(answer,0,list.Count-1);
+  int line=AnswerLine(list.Count),pad=(line-22)/2;
   for(int i=0;i<list.Count;i++){
-   var r=list[i];int y=AnswerTop+i*AnswerLine;
-   if(i==answer){R(276,y,720,AnswerLine-4,Edge);R(276,y,3,AnswerLine-4,Gold);}
-   Text(284,y+7,(i+1).ToString(),16,Gold);Text(312,y+7,r.Text,16,r.Ready?Paper:Muted,320);
-   if(r.Deed||!r.Ready)Text(640,y+7,r.Ready?"1 ход":r.Reason,16,r.Ready?Green:Red,350);
+   var r=list[i];int y=AnswerTop+i*line;
+   if(i==answer){R(276,y,720,line-Math.Min(4,pad),Edge);R(276,y,3,line-Math.Min(4,pad),Gold);}
+   Text(284,y+pad,(i+1).ToString(),16,Gold);Text(312,y+pad,r.Text,16,r.Ready?Paper:Muted,320);
+   if(r.Deed||!r.Ready)Text(640,y+pad,r.Ready?"1 ход":r.Reason,16,r.Ready?Green:Red,350);
   }
   Text(284,656,"Цифры или стрелки   Выбор      Enter   Ответить      Esc   Уйти",16,Green);
  }

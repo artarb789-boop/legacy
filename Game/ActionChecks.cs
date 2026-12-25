@@ -88,6 +88,11 @@ static class ActionChecks {
   Check(u.BagKey(v,13)==(false,false)&&u.BagKey(v,13)==(true,false)&&v.Turn==1&&v.World.Hero.Items.Single().Owner=="smith");
   Check(u.BagClick(v,300,230,false)==(false,false)&&u.BagClick(v,300,540,false)==(true,false)&&v.World.Hero.Items.Count==0&&v.Turn==2&&u.BagKey(v,27)==(false,true));
   v.Player=new(23,40);u.OpenBox(v,Property.Boxes[2]);Check(u.BagKey(v,13)==(false,false)&&u.BagClick(v,700,230,false)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==2);
+  // Кража на глазах хозяина: отказ бесплатный, возврат клавишей и щелчком по плотным строкам.
+  v=Village.New();v.Player=new(17,10);v.Fetch(trunk,v.Inside(trunk).Last(),1);var wronged=v.Folks.First(n=>n.Role=="smith");v.Player=wronged.At+new P(1,0);u.OpenTalk(v,wronged);int was=v.Turn;
+  var said=v.Replies(wronged);int shopAt=said.FindIndex(r=>r.Id=="shop"),backAt=said.FindIndex(r=>r.Id=="back"),rowH=Math.Min(36,258/said.Count);
+  Check(!said[shopAt].Ready&&u.TalkClick(v,400,390+shopAt*rowH+5,false)==(false,false)&&v.Turn==was);
+  Check(u.TalkClick(v,400,390+backAt*rowH+5,false)==(true,false)&&v.Turn==was+1&&v.World.Hero.Items.Count==0&&v.Claim(wronged)==null);
   Console.WriteLine("PASS actions");
  }
 }
