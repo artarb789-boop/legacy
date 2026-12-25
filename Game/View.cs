@@ -82,6 +82,7 @@ partial class View {
   if(v.Blade is P sw)Mark(sw,"Заря");
   if(v.Relic is P he)Mark(he,"Сердце",Green);
   if(v.Town){
+  if(v.Marked)Mark(Village.Cache,"Тайник");
   Mark(Village.Mine,"Руда");Mark(Village.Altar,"Колокол",Green);
   Mark(Village.Saw,"Лесопилка");Mark(Village.Sign,"Указатель");Mark(Village.Gate,"Южные ворота");
   }else{
@@ -149,7 +150,7 @@ partial class View {
    for(int y=0;y<v.Land.H;y++)for(int x=0;x<v.Land.W;x++){
     var q=new P(x,y);
     int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,'r'=>0x2f3536,'d'=>0xb19262,'z'=>0x918b7a,'m' or 'e' or 'v'=>0x5d4c3e,_=>0x506349};
-    if(q==v.Blade||v.Spot(q,Village.Mine)||v.TileAt(q)=='j')c=Gold;
+    if(v.Marked&&q==Village.Cache||q==v.Blade||v.Spot(q,Village.Mine)||v.TileAt(q)=='j')c=Gold;
     if(v.Spot(q,Village.Altar)||q==v.Relic)c=0x45ffee;
     if(v.TileAt(q) is 'W' or 'G' or 'U'||!v.Town&&v.TileAt(q)=='S')c=Green;
     if(v.At(q)?.Role=="old")c=0xff81fc;
@@ -160,7 +161,7 @@ partial class View {
    void Note(string head,string text,int color){Text(766,ym,head,16,color);ym=Wrap(766,ym+21,text,250,16,Muted)+8;}
    Note("Белая рамка","ты",Paper);
    if(v.Town){
-   Note("Золото","руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
+   Note("Золото",v.Marked?"руда, меч и тайник у тракта":"руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
    Note("Зелёный","лесопилка и южные ворота",Green);Note("Розовый","прежний герой",0xff81fc);
    Note("Север","кузница",Paper);Note("Восток","руины за рекой",Paper);Note("Юг","слобода, жилой ряд и ворота на Железный перевал",Paper);
    }else{

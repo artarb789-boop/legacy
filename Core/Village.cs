@@ -105,16 +105,35 @@ public sealed class Village : IJsonOnDeserialized {
   if(Version<4)Inherit();
   Version=Layout;
  }
+ // Клетка тайника у тракта в Соль-Доле. Отмечена, пока в ней лежат вещи из старого сохранения.
+ public static readonly P Cache=new(14,20);
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Cached {get;set;}
  // Раньше вещи погибших оставались недоступны. Теперь они лежат у могил.
  void Inherit(){
-  if(HP<=0)Spill(World.Hero,Ground,Player);
-  (List<Being> Folks,List<P> Graves,List<Loot> Ground)[] lands=[..Away.Values.Select(a=>(a.Folks,a.Graves,a.Ground)),(Folks,Graves,Ground)];
-  foreach(var land in lands)foreach(var a in land.Folks.Where(a=>a.Role=="old"&&a.Hp<=0))Spill(World.Lives[a.Old],land.Ground,a.At);
-  // Остальные погибли сами. Порядок могил совпадает с порядком жизней.
-  var graves=lands.SelectMany(l=>l.Graves.Except(l.Folks.Where(a=>a.Role=="old"&&a.Hp<=0).Select(a=>a.At)).Select(p=>(p,l.Ground))).ToList();
+  (string Id,List<Being> Folks,List<P> Graves,List<Loot> Ground)[] lands=[(Map,Folks,Graves,Ground),..Away.Select(a=>(a.Key,a.Value.Folks,a.Value.Graves,a.Value.Ground))];
+  // Одна запись в Graves — одна смерть, координаты могут повторяться. Известные смерти вычитаются по одной.
+  var rest=lands.Select(l=>l.Graves.ToList()).ToArray();bool clear=true;
+  if(HP<=0){
+   Spill(World.Hero,Ground,Player);
+   if(rest[0].LastIndexOf(Player) is >=0 and int last)rest[0].RemoveAt(last);
+  }
+  for(int i=0;i<lands.Length;i++)foreach(var a in lands[i].Folks.Where(a=>a.Role=="old"&&a.Hp<=0)){
+   Spill(World.Lives[a.Old],lands[i].Ground,a.At);rest[i].Remove(a.At);
+   // Из нескольких могил на клетке неизвестно, какая чужая: порядок остальных уже не восстановить.
+   if(rest[i].Contains(a.At)&&rest[i].Distinct().Count()>1)clear=false;
+  }
   var fallen=World.Lives.SkipLast(1).Where((l,i)=>l.Died>=0&&!lands.Any(k=>k.Folks.Any(a=>a.Old==i))).ToList();
-  for(int i=0;i<Math.Min(graves.Count,fallen.Count);i++)Spill(fallen[i],graves[i].Ground,graves[i].p);
+  // Порядок могил совпадает с порядком жизней только внутри одной местности.
+  int land=Array.FindIndex(rest,g=>g.Count>0);
+  if(clear&&land>=0&&rest.Count(g=>g.Count>0)==1&&rest[land].Count==fallen.Count){
+   for(int i=0;i<fallen.Count;i++)Spill(fallen[i],lands[land].Ground,rest[land][i]);
+   return;
+  }
+  var town=lands.First(l=>l.Id==Regions.SolDol).Ground;
+  foreach(var l in fallen){Cached|=l.Items.Count>0||l.Money>0;Spill(l,town,Cache);}
+  if(Cached)Add("Старые записи не говорят, где чья могила. Вещи погибших собраны в тайнике у тракта в Соль-Доле. M — карта.");
  }
+ [JsonIgnore] public bool Marked=>Cached&&Town&&Piles(Cache).Any();
  static void Drop(List<Loot> ground,P at,string id,int count,int quality){
   if(count<=0)return;
   if(ground.FirstOrDefault(s=>s.At==at&&s.Same(id,quality)) is Loot pile)pile.Count+=count;
@@ -140,6 +159,7 @@ public sealed class Village : IJsonOnDeserialized {
   int take=Math.Min(Math.Min(count,pile.Count),World.Hero.Fits(id));
   if(take==0){Add("Больше не унести. I — вещи: что-нибудь можно положить.");return false;}
   pile.Count-=take;if(pile.Count==0)Ground.Remove(pile);
+  if(Town&&from==Cache&&!Piles(Cache).Any())Cached=false;
   if(id==Items.Coin)World.Hero.Money+=take;else World.Hero.Give(id,take,quality);
   Add($"Поднято: {Items.Title(id,quality).ToLower()} ×{take}. {Burden}");Advance();return true;
  }
@@ -266,7 +286,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"});
   if(p==Blade)return "Клинок «Заря» · урон 4";
   if(p==Relic)return "Сердце шагохода";
-  if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Graves.Contains(p)?" · у могилы":" · на земле");
+  if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
   return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
