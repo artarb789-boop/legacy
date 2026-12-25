@@ -650,3 +650,27 @@ v=Smithed();v.World.Hero.Wood=2;v.HP=0;v.Player=new(16,30);v.Graves.Add(v.Player
 Check(Here(dead3,new(16,30),Items.Wood)==2&&Here(dead3,new(16,30),Items.Axe)==1&&dead3.Next()&&Total(dead3,Items.Wood)==2,"save made at death gives things back");
 v.Next();v.World.Lives[0].Axe=true;v.World.Lives[0].Wood=2;v.Ground.Clear();dead3=FromJson(Before(v));
 Check(Here(dead3,new(16,30),Items.Wood)==2&&Total(dead3,Items.Axe)==1&&Json(Reload(dead3))==Json(dead3),"things of the fallen lie at their grave once");
+// Несколько погибших в старом формате. Одинаковые клетки считаются отдельными смертями.
+Village Fallen(P first,P second,bool apart){
+ var x=Calm(Village.New());x.HP=0;x.World.Hero.Died=0;x.Player=first;x.Graves.Add(first);x.Next();
+ if(apart)Calm(Out(x));
+ x.HP=0;x.World.Hero.Died=0;x.Player=second;x.Graves.Add(second);x.Next();
+ for(int i=0;i<2;i++){x.World.Lives[i].Axe=true;x.World.Lives[i].Wood=i+1;}
+ return x;
+}
+P pit=new(35,17);var both3=FromJson(Before(Fallen(pit,pit,false)));
+Check(Here(both3,pit,Items.Axe)==2&&Here(both3,pit,Items.Wood)==3&&!both3.Cached&&both3.World.Lives.All(l=>l.Items.Count==0),"two deaths on one cell give back both bags");
+both3=FromJson(Before(Fallen(pit,new(35,18),false)));
+Check(Here(both3,pit,Items.Wood)==1&&Here(both3,new(35,18),Items.Wood)==2&&!both3.Marked,"one land keeps the order of graves");
+both3=FromJson(Before(Fallen(pit,new(11,15),true)));
+Check(both3.Town&&both3.Marked&&Here(both3,Village.Cache,Items.Axe)==2&&Here(both3,Village.Cache,Items.Wood)==3&&!both3.Piles(pit).Any()&&both3.Away[pass].Ground.Count==0&&both3.Journal[^1].Contains("тайник"),"unclear graves of two lands go to a marked cache");
+both3=Reload(both3);Check(both3.Marked&&Json(Reload(both3))==Json(both3)&&Total(both3,Items.Wood)==3&&Total(both3,Items.Axe)==2&&both3.Describe(Village.Cache).Contains("тайник"),"cache survives reload without copies");
+Calm(both3);Check(Trek(both3,p=>p==Village.Cache)&&both3.PickUp(Village.Cache,Items.Axe,0,2)&&both3.PickUp(Village.Cache,Items.Wood,0,9)&&both3.World.Hero.Wood==2&&both3.Marked&&both3.PutDown(Items.Axe,0,1)&&both3.PickUp(Village.Cache,Items.Wood,0,1),"heir reaches the cache and takes everything");
+both3.PickUp(Village.Cache,Items.Axe,0,1);both3.World.Hero.Wood=0;both3.PickUp(Village.Cache,Items.Axe,0,1);both3.PutDown(Items.Axe,0,1);
+Check(!both3.Cached&&!Reload(both3).Marked&&Total(both3,Items.Axe)==2,"emptied cache is an ordinary cell again");
+// Прежний герой, умерший на той же клетке, и текущая гибель вычитаются по одной.
+var crypt=Fallen(pit,pit,false);crypt.Next();crypt.Folks.First(a=>a.Old==2).Hp=0;crypt.Folks.First(a=>a.Old==2).At=pit;crypt.Graves.Add(pit);crypt.World.Lives[2].Wood=1;
+crypt.HP=0;crypt.Player=pit;crypt.Graves.Add(pit);crypt.World.Hero.Died=0;crypt.World.Hero.Wood=2;both3=FromJson(Before(crypt));
+Check(Here(both3,pit,Items.Wood)==6&&Here(both3,pit,Items.Axe)==2&&!both3.Cached,"former hero and the current death are counted apart");
+crypt=Fallen(pit,new(35,18),false);crypt.Next();crypt.Folks.First(a=>a.Old==2).Hp=0;crypt.Folks.First(a=>a.Old==2).At=pit;crypt.Graves.Add(pit);both3=FromJson(Before(crypt));
+Check(both3.Marked&&Here(both3,Village.Cache,Items.Wood)==3,"grave shared with a former hero is not guessed");
