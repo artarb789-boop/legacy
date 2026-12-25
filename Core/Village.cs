@@ -80,8 +80,9 @@ public sealed class Village : IJsonOnDeserialized {
  // Сколько древесины герой возьмёт со следующего дерева с учётом места.
  [JsonIgnore] public int Take=>Math.Clamp(Room-World.Hero.Wood,0,World.Hero.Yield);
  [JsonIgnore] public string Goal=>HP<=0?"Enter — начать новую жизнь":Restored?"Колокол снова звучит. Попробуй сменить героя.":Carry?"Верни сердце к колоколу в деревне.":Armed?"За мостом на востоке найди сердце в руинах.":TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
- public static Village New(){
-  var v=new Village();
+ public static Village New(Build? build=null){
+  build??=new();if(!build.Valid)throw new ArgumentException("build");
+  var v=new Village();v.World.Hero.Begin(build);
   v.World.Key.Place=0;v.World.Key.History=["Сердце покоится за рекой."];
   void Add(string name,string role,int x,int y)=>v.Folks.Add(new(){Name=name,Role=role,At=new(x,y),Home=new(x,y)});
   Add("Бран","smith",13,13);Add("Лев","guard",21,17);Add("Яра","villager",12,20);
@@ -131,7 +132,7 @@ public sealed class Village : IJsonOnDeserialized {
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
   if(p==Player)return World.Hero.Name+" · ты";
-  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","old"=>"прежний герой","guide"=>"травница",_=>"жительница"});
+  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"});
   if(p==Sword)return "Клинок «Заря» · урон 4";
   if(p==Heart)return "Сердце шагохода";
   if(Graves.Contains(p))return "Могила · след прежней жизни";
@@ -245,7 +246,7 @@ public sealed class Village : IJsonOnDeserialized {
  // Вызывается один раз за удавшееся дело.
  void Practice(string id){
   var info=Skills.Info(id);var p=World.Hero.Progress(id);
-  if(p.Train(info.Exp,info.Cap)==0)return;
+  if(p.Train(info.Exp,info.Cap,World.Hero.Boost)==0)return;
   string perk=info.Perks.LastOrDefault(x=>x.Level==p.Practice).Text;
   Add($"{info.Name}: уровень {p.Practice}"+(perk==null?". K — развитие.":", "+perk+"."));
  }
@@ -301,7 +302,11 @@ public sealed class Village : IJsonOnDeserialized {
   Graves.Add(Player);World.Hero.Died=World.Month;
   Add(World.Hero.Name+" погиб. Вещи остались там, где он пал.");
  }
- public void Next(){
+ // Имя героя, который придёт следующим.
+ [JsonIgnore] public string Heir{get{int i=Id+1;return Names[i%Names.Length]+(i>=8?" "+(i/8+1):"");}}
+ // Недопустимый выбор ничего не меняет.
+ public bool Next(Build? build=null){
+  build??=new();if(!build.Valid)return false;
   var old=World.Hero;
   if(HP>0){
    int idx=Id;
@@ -309,9 +314,9 @@ public sealed class Village : IJsonOnDeserialized {
    if(Carry){Heart=Player;World.Key.Owner=-1;}
    Folks.Add(new Being{Name=old.Name,Role="old",At=Player,Home=Player,Old=idx});
   }
-  int i=Id+1;World.Retire(Names[i%Names.Length]+(i>=8?" "+(i/8+1):""),0);
+  World.Retire(Heir,0);World.Hero.Begin(build);
   HP=10;Ore=0;Wanted=false;Facing=default;
   Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Passable(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
-  Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");
+  Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");return true;
  }
 }

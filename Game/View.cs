@@ -86,7 +86,7 @@ partial class View {
   Text(984,20,"M   Карта       F1   Помощь",16,Green);
   Text(984,82,v.World.Hero.Name,26);Text(1150,90,$"{v.HP} / 10",18,Red);
   for(int i=0;i<10;i++)R(985+i*26,126,23,10,i<v.HP?0xe57c58:Edge);
-  Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":"СТРАННИК",14,v.Wanted?Red:Green);
+  Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":v.World.Hero.Job.ToUpper(),14,v.Wanted?Red:Green);
   Text(984,191,"ПРИ СЕБЕ",14,Gold);
   Text(984,218,v.Armed?"Заря     ·     урон 4":"Кулаки     ·     урон 1",18);
   bool loaded=v.Carry||v.Ore>0,axe=v.World.Hero.Axe;
@@ -104,11 +104,12 @@ partial class View {
   string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null||v.Workable(h))?"   ·   "+v.Verb(h):""):"Осмотрись. Подойди к предмету вплотную.";
   Text(23,717,hint,18,Paper,918);
   Text(23,757,"WASD   Идти      E   "+(v.Nearby() is P q2?v.Verb(q2):"Действие")+"      Пробел   Ждать      G   Бросить меч      Esc   Меню",16,Green,920);
-  if(popup!=""||v.HP==0)Overlay(v,v.HP==0?"dead":popup);
+  if(popup!=""||v.HP==0)Overlay(v,popup=="create"?popup:v.HP==0?"dead":popup);
  }
  static string[] Bag(Village v){
   var hero=v.World.Hero;
   return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",
+   $"{hero.Name}: {hero.Job.ToLower()}. {Origins.Backgrounds.First(b=>b.Id==hero.Background).Name}. {Traits([..hero.Traits])}.",
    (v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
    $"Волков убито: {v.Kills}     Замечено краж: {v.Thefts}     Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)];
  }
@@ -116,7 +117,7 @@ partial class View {
  void Growth(Life hero){
   var s=hero.Stats;
   Text(284,168,$"Сила {s.Strength}       Ловкость {s.Dexterity}       Интеллект {s.Intelligence}       Восприятие {s.Perception}",18);
-  Text(284,196,$"Груз от силы и атлетики: {hero.Load} древесины. Прочие характеристики пока не действуют.",16,Muted,720);
+  Text(284,196,$"Груз: {hero.Load} древесины. Кроме силы, характеристики пока не действуют.",16,Muted,720);
   int y=234;
   foreach(var info in Skills.All){
    if(!hero.Skills.TryGetValue(info.Id,out var p))continue;
@@ -132,7 +133,7 @@ partial class View {
  void Overlay(Village v,string kind){
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
-  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
   Text(283,119,title,26,Gold);
   if(kind=="map"){
    for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
@@ -146,12 +147,13 @@ partial class View {
    Frame(276+v.Player.X*12,181+v.Player.Y*12,20,20,0xffffff);
    Text(280,618,"Белый — ты   ·   Золото — руда и меч   ·   Бирюза — сердце и колокол",16);
   }else if(kind=="skills")Growth(v.World.Hero);
+  else if(kind=="create"){Create();return;}
   else{
    string[] lines=kind switch{
     "dead"=>["Мир сохранит следы твоей жизни.","Вещи остались на земле. Могила отмечена крестом.","Enter   Начать следующую жизнь     Esc   Выйти"],
-    "reset"=>["Мир будет сохранён в резервной копии.","Enter   Создать новую деревню"],
+    "reset"=>["Мир будет сохранён в резервной копии.","Enter   Выбрать героя для новой деревни"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
-    "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Сменить героя"],
+    "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
     "bag"=>Bag(v),
     _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь. K — навыки.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
