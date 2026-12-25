@@ -19,9 +19,10 @@ public sealed partial class Village {
   var hero=World.Hero;
   if(HP<=0)return "Герой погиб.";
   if(s.Full==0||s.Wear==0)return "Чинить нечего.";
-  if(hero.Count(s.Id,s.Quality,s.Wear)==0)return "Вещи нет при себе.";
+  if(hero.Count(s.Id,s.Quality,s.Wear,s.Owner)==0)return "Вещи нет при себе.";
   if(smith){
    if(!Folks.Any(a=>a.Role=="smith"&&Near(a)))return "Подойди к Брану.";
+   if(s.Owner=="smith")return "Это вещь Брана.";
    return Refusal!=""?Refusal:hero.Money<Fee(s)?$"Не хватает монет: нужно {Fee(s)}.":"";
   }
   if(!Beside('F'))return "Встань вплотную к горну.";
@@ -30,8 +31,8 @@ public sealed partial class Village {
  }
  // Цена и итог одной строкой, до подтверждения.
  public string Quote(Stack s,bool smith)=>$"1 ход, {(smith?"монет "+Fee(s):Items.Info(s.Info.Mend).Name.ToLower()+" 1")}, {Items.Share(s.Id,s.Quality,s.Wear)}% → {Items.Share(s.Id,s.Quality,smith?0:Remedy(s))}%";
- public bool Mend(string id,int quality,int wear,bool smith){
-  var hero=World.Hero;var s=new Stack{Id=id,Quality=quality,Wear=wear,Count=1};
+ public bool Mend(string id,int quality,int wear,bool smith,string? owner=null){
+  var hero=World.Hero;var s=new Stack{Id=id,Quality=quality,Wear=wear,Count=1,Owner=owner};
   if(Unfixed(s,smith) is var why&&why!=""){Add(why);return false;}
   int fee=Fee(s);
   if(smith){hero.Money-=fee;Folks.First(a=>a.Role=="smith"&&Near(a)).Shop!.Money+=fee;}
@@ -43,5 +44,5 @@ public sealed partial class Village {
   Advance();return true;
  }
  // Самая изношенная вещь, которую можно показать кузнецу.
- [System.Text.Json.Serialization.JsonIgnore] public Stack? Shabby=>World.Hero.Items.Where(s=>s.Full>0&&s.Wear>0).OrderBy(s=>Items.Share(s.Id,s.Quality,s.Wear)).ThenByDescending(s=>s.Quality).FirstOrDefault();
+ [System.Text.Json.Serialization.JsonIgnore] public Stack? Shabby=>World.Hero.Items.Where(s=>s.Full>0&&s.Wear>0&&s.Owner!="smith").OrderBy(s=>Items.Share(s.Id,s.Quality,s.Wear)).ThenByDescending(s=>s.Quality).FirstOrDefault();
 }

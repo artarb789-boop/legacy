@@ -10,12 +10,15 @@ public class Stack {
  public int Quality {get;set;}
  // Сколько работы вещь уже сделала. У новых и вечных вещей 0 и в JSON не пишется.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Wear {get;set;}
+ // Хозяин чужой вещи — роль жителя. null — вещь ничья или своя. Кто её несёт и где она лежит, на это не влияет.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Owner {get;set;}
  [JsonIgnore] public int Full=>Items.Full(Id,Quality);
  [JsonIgnore] public int Left=>Math.Max(0,Full-Wear);
  [JsonIgnore] public bool Broken=>Full>0&&Left==0;
  [JsonIgnore] public ItemInfo Info=>Items.Info(Id);
  [JsonIgnore] public string Title=>Items.Title(Id,Quality,Wear);
- public bool Same(string id,int quality,int wear=0)=>Id==id&&Quality==quality&&Wear==wear;
+ public bool Same(string id,int quality,int wear=0,string? owner=null)=>Id==id&&Quality==quality&&Wear==wear&&Owner==owner;
+ public bool Same(Stack s)=>Same(s.Id,s.Quality,s.Wear,s.Owner);
 }
 // Стопка на земле. Местность задаёт список, в котором она лежит.
 public sealed class Loot : Stack { public P At {get;set;} }

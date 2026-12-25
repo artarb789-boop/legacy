@@ -88,6 +88,7 @@ partial class View {
  int item=t switch{'W'=>0,'L'=>1,'x'=>2,'S' or 'U'=>4,'l'=>5,'w'=>6,'k'=>8,'b'=>10,'t'=>11,'e'=>12,'j'=>13,'v'=>14,_=>-1};
  if(item>=0)ObjectTile(x,y,item);
  if(t=='h')Stamp(x,y,8);
+ if(t=='C')Chest(x,y,map.BoxAt(q)?.Owner);
  if(t=='G'){
  bool left=q.X<Village.Gate.X;
  R(x,y-14,40,54,0x2e2019);
@@ -97,6 +98,12 @@ partial class View {
  }
  int a=t switch{'T'=>n%3==0?5:6,'O' or 'o'=>7,'F'=>8,'B'=>9,'='=>10,'A'=>11,'f'=>12,'c'=>13,' ' when n%17==0=>14,_=>-1};
  if(a>=0)Stamp(x,y,a,t=='o');
+ }
+ // Временный сундук из прямоугольников. Полоса показывает хозяина: красная — чужое, зелёная — для всех.
+ void Chest(int x,int y,string? owner){
+ R(x+3,y+12,34,25,0x1b120c);R(x+5,y+14,30,9,0x9a6538);R(x+5,y+14,30,2,0xc4925a);R(x+5,y+25,30,10,0x7a4d2a);R(x+5,y+34,30,1,0x4a2f20);
+ foreach(int i in new[]{8,28}){R(x+i,y+13,4,23,0x59636a);R(x+i,y+13,1,23,0xa9b7bc);}
+ R(x+5,y+23,30,2,owner==""?Green:Red);R(x+17,y+21,6,7,0x14181a);R(x+18,y+22,4,5,Gold);
  }
  void Sprite(int x,int y,string role,int tick){
  if(role=="me")Frame(x,y,40,40,Gold);
