@@ -710,7 +710,7 @@ Check(v.Wield(Items.Club)&&v.Damage==2&&v.Weapon=="Дубинка"&&Free(v,()=>v
 v.Legal=true;v.Player=new(15,14);
 Check(v.Use(Village.Table)&&v.Armed&&v.Damage==4&&Blades(v)==1,"taken blade goes to the hand");
 Check(v.Wield(Items.Club)&&v.Damage==2&&v.Armed&&Blades(v)==1&&Reload(v).Damage==2&&v.Wield(null)&&v.Damage==4&&Blades(v)==1,"swapping weapons keeps the only blade");
-v.Wield(Items.Club);v.Player=spotA;Check(v.PutDown(Items.Club,0,1)&&v.Damage==4&&v.PickUp(spotA,Items.Club,0,1)&&v.Damage==4&&Free(v,()=>v.Wield(Items.Axe)),"club put down frees the hand");
+v.Wield(Items.Club);v.Player=spotA;Check(v.PutDown(Items.Club,0,1)&&v.Damage==4&&v.PickUp(spotA,Items.Club,0,1)&&v.Damage==4&&Free(v,()=>v.Wield(Items.Ore)),"club put down frees the hand");
 v.Wield(Items.Club);v.Next();Check(v.Damage==1&&v.World.Hero.Hand==null&&Blades(v)==1&&!v.Armed,"heir starts with bare hands, blade stays with the former hero");
 v=Smithed();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);var prey=v.Folks.First(n=>n.Role=="wolf");prey.Hp=8;prey.At=spotB;v.Player=spotA;v.Use(spotB);
 Check(prey.Hp==6,"club takes two from a wolf");
@@ -829,3 +829,200 @@ v=Village.New();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);saws=Meet(v,
 v.World.Hero.Money=100;Meet(v,"sawyer");v.Deal(saws,true,Items.Board,0,6);v=Reload(Reload(v));Check(Zhdan(v).Shop!.Count(Items.Board,0)==0&&Json(Reload(v))==Json(v),"empty shelf stays empty after reload");
 var closedShop=System.Text.Json.Nodes.JsonNode.Parse(Before(Village.New()))!.AsObject();foreach(var n in closedShop["Folks"]!.AsArray())n!.AsObject().Remove("Shop");
 v=FromJson(closedShop.ToJsonString());Check(Bran(v).Shop is {Money:20}&&Zhdan(v).Shop!.Count(Items.Board,0)==6,"old world opens its shops once");
+
+// Снаряжение: три слота, одна и та же вещь в сумке и на герое.
+Village Geared(int wood=0){var x=Village.New();x.Player=spotA;x.World.Hero.Give(Items.Vest,1);x.World.Hero.Give(Items.Pack,1);x.World.Hero.Axe=true;x.World.Hero.Wood=wood;return x;}
+v=Geared();var gear=v.World.Hero;
+Check(gear.Used==4&&v.Compare(Items.OnBack,Items.Pack)=="мест 3 → 5"&&v.Compare(Items.OnBody,Items.Vest)=="защита 0 → 1"&&v.Compare(Items.InHand,Items.Axe)=="урон 1 → 3"&&v.Turn==0&&gear.Back==null,"gear is compared before it is worn");
+Check(v.Wear(Items.Pack)&&v.Room==5&&gear.Used==2&&v.Wear(Items.Vest)&&gear.Armor==1&&gear.Used==0&&v.Wield(Items.Axe)&&v.Damage==3&&v.Weapon=="Топор"&&v.Turn==3,"three slots change the numbers");
+Check(Free(v,()=>v.Wear(Items.Pack))&&Free(v,()=>v.Wear(Items.Axe))&&Free(v,()=>v.Wield(Items.Vest))&&Bits(v,Items.Pack)==1&&Bits(v,Items.Vest)==1&&Bits(v,Items.Axe)==1,"worn twice or in a wrong slot is refused");
+Near(v,trees[0]);Check(v.Use(trees[0])&&v.World.Hero.Wood==1,"axe in hand still cuts trees");
+var dressed=Reload(v);Check(Json(dressed)==Json(v)&&dressed.Room==5&&dressed.World.Hero is {Armor:1,Hand:Items.Axe},"gear survives reload");
+// Полную сумку без мешка не унести: сначала разгрузка, либо лишнее сразу под ноги.
+v=Geared();v.Wear(Items.Pack);v.Wear(Items.Vest);v.Player=spotA;v.World.Hero.Wood=5;
+Check(v.World.Hero.Used==10&&Free(v,()=>v.Doff(Items.OnBack))&&Free(v,()=>v.PutDown(Items.Pack,0,1))&&v.Bound(Items.Pack,0,1).Contains("Разгрузись"),"full bag holds the pack on the back");
+Check(v.Excess(Items.OnBack).Single() is {Id:Items.Wood,Count:3}&&v.World.Hero.Wood==5&&v.Doff(Items.OnBack,true)&&v.World.Hero is {Wood:2,Back:null}&&v.World.Hero.Used==6&&Total(v,Items.Wood)==5&&Total(v,Items.Pack)==1&&v.Piles(spotA).Single().Count==3,"excess goes to the ground, nothing is lost");
+v=Geared(5);v.World.Hero.Back=Items.Pack;v.World.Hero.Body=Items.Vest;Meet(v,"sawyer");
+Check(Free(v,()=>v.Deal(Zhdan(v),false,Items.Pack,0,1))&&v.Deal(Zhdan(v),false,Items.Wood,0,2)&&v.World.Hero.Money==4,"loaded pack is not sold");
+Meet(v,"sawyer");Check(v.Deal(Zhdan(v),false,Items.Pack,0,1)&&v.World.Hero is {Back:null,Money:9}&&v.Room==3&&Zhdan(v).Shop!.Count(Items.Pack,0)==2,"empty pack is sold off the back");
+// Подбор лишнего не снимает стёганку, порядок получения вещей не важен.
+foreach(bool vestFirst in new[]{false,true})foreach(int clubs in new[]{3,5}){
+ v=Village.New();v.Player=spotA;var bearer=v.World.Hero;
+ foreach(var id in vestFirst?new[]{Items.Vest,Items.Pack}:new[]{Items.Pack,Items.Vest}){bearer.Give(id,1);v.Wear(id);v.Player=spotA;}
+ bearer.Give(Items.Club,clubs);string tag=$"{vestFirst} {clubs}";
+ var spare=v.Excess(Items.OnBack);
+ Check(spare.Count>0&&Free(v,()=>v.Doff(Items.OnBack))&&bearer is {Body:Items.Vest,Back:Items.Pack},"plain removal is refused "+tag);
+ Check(v.Doff(Items.OnBack,true)&&bearer is {Body:Items.Vest,Back:null}&&bearer.Used<=bearer.Load*2,"unloading fits the bag, vest stays on "+tag);
+ Check(spare.All(s=>v.Piles(spotA).Any(l=>l.Same(s.Id,s.Quality)&&l.Count==s.Count))&&v.Piles(spotA).Count()==spare.Count,"preview equals what is dropped "+tag);
+ v=Reload(v);Check(Total(v,Items.Club)==clubs&&Total(v,Items.Vest)==1&&Total(v,Items.Pack)==1&&v.World.Hero.Body==Items.Vest,"nothing lost after reload "+tag);
+}
+// Два комплекта одного героя: защита в бою против груза.
+(int hp,int load) Trip(bool vest){
+ var x=Geared();x.World.Hero.Lose(vest?Items.Pack:Items.Vest,1,0);x.Wear(vest?Items.Vest:Items.Pack);x.Wield(Items.Axe);
+ foreach(var n in x.Folks.Where(n=>n.Role=="wolf").Skip(1))n.Hp=0;
+ var w=x.Folks.First(n=>n.Role=="wolf");w.Hp=12;x.Player=w.At+Village.Dir.First(d=>x.Passable(w.At+d));
+ while(w.Hp>0)x.Use(w.At);
+ return (x.HP,x.World.Hero.Load*2-x.World.Hero.Used);
+}
+var armed2=Trip(true);var laden=Trip(false);
+Check(armed2.hp>laden.hp&&laden.load>armed2.load,$"vest saves blood {armed2.hp}>{laden.hp}, pack carries more {laden.load}>{armed2.load}");
+// Покупка у разных торговцев из честного заработка: вещь в мире одна.
+v=Village.New();v.World.Hero.Money=18;Meet(v,"smith");Check(v.Deal(Bran(v),true,Items.Vest,0,1)&&Free(v,()=>v.Deal(Bran(v),true,Items.Vest,0,1))&&v.Wear(Items.Vest),"vest is bought from the smith");
+Meet(v,"sawyer");Check(v.Deal(Zhdan(v),true,Items.Pack,0,1)&&v.Wear(Items.Pack)&&v.World.Hero.Money==0,"pack is bought from the sawyer");
+// Гибель и смена жизни: снаряжение остаётся одно и достаётся следующему.
+var perished=Reload(v);perished.Wanted=true;perished.HP=1;perished.World.Hero.Struck=1;var hound=perished.Folks.First(n=>n.Role=="guard");hound.At=perished.Player+Village.Dir.First(d=>perished.Passable(perished.Player+d)&&perished.At(perished.Player+d)==null);perished.Wait();
+Check(perished.HP==0&&perished.World.Hero is {Body:null,Back:null,Items.Count:0}&&Total(perished,Items.Vest)==1&&Total(perished,Items.Pack)==1,"the fallen leave their gear on the ground");
+v.Next();Check(v.World.Hero is {Body:null,Back:null}&&v.Room==3&&v.World.Lives[0].Body==Items.Vest&&Total(v,Items.Vest)==1&&Total(v,Items.Pack)==1,"former hero keeps the gear, heir starts plain");
+// «Заря» и другое оружие в руке: загрузка и возврат меча.
+v=Thief();v.World.Hero.Axe=true;v.Wield(Items.Axe);v=Reload(v);Check(v.Armed&&v.Damage==3&&Blades(v)==1&&v.Wield(null)&&v.Damage==4&&v.Weapon=="Заря","blade waits while the axe is in hand");
+v.Wield(Items.Axe);v=Reload(v);Meet(v,"guard");Check(v.Say(v.Folks.First(n=>n.Role=="guard"),"return").spent&&!v.Armed&&v.Damage==3&&Blades(v)==1&&!v.Wanted,"blade is returned even with the axe in hand");
+// Лавка версии 0.6 получает снаряжение один раз.
+v=Village.New();foreach(var n in v.Folks.Where(n=>n.Shop!=null)){n.Shop!.Goods.RemoveAll(s=>s.Id is Items.Vest or Items.Pack);n.Shop.Money=7;}
+var stall=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();stall["Version"]=4;v=FromJson(stall.ToJsonString());
+Check(v.Upgraded&&Bran(v).Shop is {Money:7}&&Bran(v).Shop!.Count(Items.Vest,0)==1&&Zhdan(v).Shop!.Count(Items.Pack,0)==1&&Json(Reload(v))==Json(v),"shops of 0.6 get gear once");
+// Характеристики, бой, уклонение и торговля.
+Village Natured(string nature,params string[] traits)=>Village.New(new("wanderer","unknown",traits){Nature=nature});
+Check(!new Build(){Nature="other"}.Valid&&Origins.Natures.All(n=>new Build(){Nature=n.Id}.Valid)&&Origins.Natures.Select(n=>n.Id).Distinct().Count()==Origins.Natures.Length,"nature is chosen from the list");
+Check(Natured("strong").World.Hero is {Load:4,Sense:3,Evasion:0,Boost:50}&&Natured("nimble").World.Hero is {Load:2,Evasion:20,Sense:5}&&Natured("keen").World.Hero is {Load:3,Sense:9,Boost:30}&&Natured("bookish").World.Hero is {Load:2,Boost:100}&&Natured("even").World.Hero is {Load:3,Sense:5,Evasion:0,Boost:50},"every stat has an exact effect");
+Check(Json(Natured("even"))==Json(Village.New())&&Json(Reload(Natured("nimble")))==Json(Natured("nimble"))&&Reload(Natured("nimble")).World.Hero.Evasion==20,"plain hero is unchanged, stats survive reload");
+v=Natured("nimble");v.Next();Check(v.World.Hero.Stats is {Dexterity:8,Strength:8},"heir has his own nature");
+// Восприятие: внимательный замечает волка раньше, чем тот его, обычный — позже.
+Village Spy(string nature){var x=Natured(nature);var w=x.Folks.First(n=>n.Role=="wolf");foreach(var n in x.Folks.Where(n=>n.Role=="wolf"&&n!=w))n.Hp=0;x.Player=w.At+new P(-8,0);return x;}
+Check(Spy("keen").Threats.Count==1&&Spy("keen").Warning.Contains("восток, шагов 8")&&Spy("keen").Warning.Contains("ещё не чует")&&Spy("even").Threats.Count==0&&Spy("even").Warning=="","keen eye warns before the wolf wakes");
+// Схватка на одном месте: опыт только за настоящую победу и пережитое нападение.
+Village Duel(Village x,int hp,int turn=0){
+ foreach(var n in x.Folks.Where(n=>n.Role=="wolf").Skip(1))n.Hp=0;
+ var w=x.Folks.First(n=>n.Role=="wolf");w.Hp=hp;x.Player=w.At+Village.Dir.First(d=>x.Passable(w.At+d));x.Turn=turn;return x;
+}
+void Fight(Village x){var w=x.Folks.First(n=>n.Role=="wolf");while(w.Hp>0&&x.HP>0)x.Use(w.At);}
+v=Duel(Village.New(),2);Fight(v);
+Check(v.HP==9&&Lvl(v,Skills.Melee)==1&&v.Damage==2&&v.World.Hero.Skills[Skills.Dodge] is {Practice:0,Exp:5},"one real fight teaches to strike");
+string wise=Grown(v);v.Player=spotA;for(int i=0;i<5;i++)v.Wait();v.Use(spotA+new P(1,0));v.Step(new(5,5));Check(Grown(v)==wise,"empty blows and waiting teach nothing");
+v=Duel(Village.New(),99);v.World.Hero.Give(Items.Axe,1);for(int i=0;i<3;i++)v.Wait();
+Check(Lvl(v,Skills.Dodge)==1&&v.World.Hero.Evasion==10&&Lvl(v,Skills.Melee)==0,"survived bites teach to dodge");
+v=Village.New();for(int i=0;i<40;i++){v.World.Hero.Progress(Skills.Melee).Train(10,Skills.Info(Skills.Melee).Cap);v.World.Hero.Progress(Skills.Dodge).Train(5,Skills.Info(Skills.Dodge).Cap);v.World.Hero.Progress(Skills.Trading).Train(5,Skills.Info(Skills.Trading).Cap);}
+Check(v.Damage==3&&v.World.Hero.Evasion==20&&Lvl(v,Skills.Trading)==2,"field skills stop at their caps");
+// Случай повторяется после загрузки и близок к обещанной доле.
+v=Duel(Natured("nimble"),99);var rerun=Reload(v);v.HP=rerun.HP=10;
+for(int i=0;i<9;i++){v.Wait();rerun.Wait();}
+Check(Json(v)==Json(rerun)&&v.HP is >0 and <10,"luck is the same after reload");
+int slips=0;for(int t=0;t<500;t++){var x=Duel(Natured("nimble"),99,t*2);x.Wait();if(x.HP==10)slips++;}
+Check(slips is >=70 and <=130,$"twenty percent is close to twenty: {slips} of 500");
+// Новичок и специалист на одном отрезке: волк на пути, одинаковое оружие.
+(double hp,double turns) Average(Func<Village> who){double sum=0,time=0;for(int t=0;t<40;t++){var x=Duel(who(),12,t*7);x.World.Hero.Give(Items.Club,1);x.World.Hero.Hand=Items.Club;Fight(x);sum+=x.HP;time+=x.Turn-t*7;}return (sum/40,time/40);}
+Village Veteran(){var x=Natured("nimble");x.World.Hero.Progress(Skills.Melee).Practice=2;x.World.Hero.Progress(Skills.Dodge).Practice=2;return x;}
+var green=Average(()=>Village.New());var expert=Average(Veteran);
+Check(expert.hp>green.hp+1.5&&expert.turns<green.turns,$"same fight: novice keeps {green.hp:0.0} hp in {green.turns:0.0} turns, veteran {expert.hp:0.0} in {expert.turns:0.0}");
+// Торговля: опыт за первую значимую сделку с товаром, обратная продажа и мелочь не учат.
+v=Village.New();v.World.Hero.Money=40;v.World.Hero.Wood=2;Meet(v,"smith");v.Deal(Bran(v),true,Items.Vest,0,1);
+Check(v.World.Hero.Skills[Skills.Trading].Exp==5,"first big deal teaches");
+Meet(v,"smith");v.Deal(Bran(v),false,Items.Vest,0,1);Meet(v,"smith");v.Deal(Bran(v),true,Items.Vest,0,1);v=Reload(v);
+Meet(v,"sawyer");v.Deal(Zhdan(v),false,Items.Wood,0,1);Check(v.World.Hero.Skills[Skills.Trading] is {Practice:0,Exp:5},"reselling the same thing and small change teach nothing");
+Meet(v,"sawyer");v.Deal(Zhdan(v),true,Items.Pack,0,1);
+Check(Lvl(v,Skills.Trading)==1&&v.Price(Bran(v),true,Items.Axe,1)==13&&v.Price(Zhdan(v),true,Items.Board,0)==2&&v.Price(Bran(v),false,Items.Ore,0)==3&&v.Terms(Bran(v)).Contains("дешевле на 1"),"trader pays less for dear goods only");
+foreach(var x in moods)x.World.Hero.Progress(Skills.Trading).Practice=2;
+Check(moods.All(x=>Market.All.Where(t=>t.Sells>0).All(b=>Market.All.Where(t=>t.Buys>0&&t.Id==b.Id&&t.Quality==b.Quality).All(t=>
+ x.Price(x.Folks.First(n=>n.Role==b.Role),true,b.Id,b.Quality)>x.Price(x.Folks.First(n=>n.Role==t.Role),false,t.Id,t.Quality)))),"skilled trader has no endless profit");
+// Раны и помощь.
+Village Bitten(params string[] gear){
+ for(int t=0;;t+=7){
+  var x=Duel(Village.New(),99,t);foreach(var id in gear){x.World.Hero.Give(id,1);x.World.Hero.Fill(Items.Info(id).Slot,id);}
+  while(x.HP>6)x.Wait();
+  if(x.HP==6)return x;
+ }
+}
+v=Bitten();Check(v.World.Hero.Wound&&v.Journal.Any(l=>l.StartsWith("Тяжёлый укус!")&&l.Contains("урон -1")&&l.Contains("Яра"))&&!v.Healthy,"deep bite leaves a wound and says how to heal");
+int before29=v.HP;v.Folks.RemoveAll(n=>n.Role=="wolf");for(int i=0;i<30;i++)v.Wait();Check(v.HP==before29&&v.World.Hero.Wound,"wound does not drain health and does not vanish");
+v.World.Hero.Give(Items.Axe,1);v.World.Hero.Hand=Items.Axe;Check(v.Damage==2+Lvl(v,Skills.Melee)&&v.Scent==9&&Reload(v).World.Hero.Wound&&Json(Reload(v))==Json(v),"wound weakens blows, draws beasts and survives reload");
+v.World.Hero.Hand=null;Check(v.Damage==1,"bare hands never fall below one");
+// Зверь за 8 клеток спит, пока крови нет.
+foreach(bool blood in new[]{false,true}){
+ v=Village.New();var scent=v.Folks.First(n=>n.Role=="wolf");foreach(var n in v.Folks.Where(n=>n.Role=="wolf"&&n!=scent))n.Hp=0;
+ v.Player=scent.At+new P(-8,0);v.World.Hero.Wound=blood;P den=scent.At;for(int i=0;i<4;i++)v.Wait();
+ Check((scent.At!=den)==blood,"blood wakes the beast at eight steps: "+blood);
+}
+// Перевязь: здоровому не тратится, раненому один расход и один ход, учит только рана.
+v=Village.New();v.World.Hero.Give(Items.Bandage,2);Check(Free(v,()=>v.Treat())&&v.World.Hero.Count(Items.Bandage)==2,"healthy hero spends no bandage");
+v.HP=9;Check(v.Treat()&&v.HP==10&&v.World.Hero.Count(Items.Bandage)==1&&v.Turn==1&&Lvl(v,Skills.Aid)==0&&!v.World.Hero.Skills.ContainsKey(Skills.Aid),"scratches heal but teach nothing");
+v.HP=5;v.World.Hero.Wound=true;Check(v.Treat()&&v.HP==7&&!v.World.Hero.Wound&&Lvl(v,Skills.Aid)==1&&v.World.Hero.Care==3&&v.World.Hero.Count(Items.Bandage)==0,"real wound teaches first aid");
+v.HP=5;Check(Free(v,()=>v.Treat()),"no bandage, no treatment");v.World.Hero.Give(Items.Bandage,1);Check(v.Treat()&&v.HP==8,"skill heals more");
+v.HP=0;v.World.Hero.Give(Items.Bandage,1);Check(Free(v,()=>v.Treat()),"the dead are not healed");
+// Ткань и перевязь: покупка у Яры, шитьё не учит.
+Being Healer(Village x)=>x.Folks.First(n=>n.Name=="Яра");
+v=Village.New();v.World.Hero.Money=5;Meet(v,"villager");Check(v.Deal(Healer(v),true,Items.Cloth,0,1)&&v.World.Hero.Money==3,"cloth is bought from the healer");
+Meet(v,"villager");Check(v.Deal(Healer(v),true,Items.Bandage,0,1)&&v.World.Hero.Money==0&&Healer(v).Shop!.Count(Items.Bandage,0)==1,"bandage is bought from the healer");
+v.Player=spotA;Check(v.Craft("bandage")&&v.World.Hero.Count(Items.Bandage)==3&&v.World.Hero.Count(Items.Cloth)==0&&!v.World.Hero.Skills.ContainsKey(Skills.Aid)&&Free(v,()=>v.Craft("bandage")),"sewing gives two bandages and no skill");
+// Рана в бою на перевале, перевязь на месте. Без расходников помогает Яра.
+v=Out(Village.New());foreach(var n in v.Folks)n.Hp=n.Role=="wolf"?30:n.Hp;var ridge=v.Folks.First(n=>n.Role=="wolf");v.World.Hero.Give(Items.Bandage,1);
+v.Player=ridge.At+Village.Dir.First(d=>v.Passable(ridge.At+d));while(!v.World.Hero.Wound&&v.HP>0)v.Use(ridge.At);
+ridge.Hp=0;Check(!v.Town&&v.World.Hero.Wound&&v.Treat()&&!v.World.Hero.Wound&&v.HP>=6,"wound is dressed on the pass");
+v=Bitten();foreach(var n in v.Folks.Where(n=>n.Role=="wolf"))n.Hp=0;Meet(v,"villager");
+Check(Ask(v,Healer(v),"heal") is {Ready:true} help&&help.Text.Contains("рану")&&v.Say(Healer(v),"heal").spent&&v.Healthy&&v.HP==10,"healer closes the wound without supplies");
+Meet(v,"villager");Check(!Ask(v,Healer(v),"heal")!.Ready&&!v.Greet(Healer(v)).Contains("живого места")&&Quiet(v,Healer(v),"heal"),"healer sees that nothing hurts");
+v.HP=10;v.World.Hero.Wound=true;Meet(v,"villager");Check(Ask(v,Healer(v),"heal")!.Ready&&v.Use(Healer(v).At)&&!v.World.Hero.Wound,"wound is treated even at full health");
+// Стёганка спасает от раны, когда смягчает укус, а наследник приходит здоровым.
+v=Duel(Village.New(),99);v.World.Hero.Give(Items.Vest,1);v.World.Hero.Body=Items.Vest;v.HP=7;v.World.Hero.Struck=0;int bites=v.World.Hero.Struck;v.Wait();Check(v.HP==7&&!v.World.Hero.Wound&&v.World.Hero.Struck==bites+1,"softened bite leaves no wound");
+v=Bitten();v.Next();Check(v.HP==10&&!v.World.Hero.Wound&&v.World.Lives[0].Wound&&v.Healthy,"heir comes healthy");
+// Износ и починка.
+v=Village.New();var smith30=v.World.Hero;smith30.Give(Items.Axe,1);smith30.Give(Items.Axe,1,1);
+Check(!Json(v).Contains("\"Wear\"")&&Items.Full(Items.Axe,1)==2*Items.Full(Items.Axe,0)&&new[]{Items.Vest,Items.Pack,Items.Ore,Items.Board}.All(id=>Items.Full(id,0)==0),"new things carry no wear, only tools and weapons have limits");
+// Срок службы: рубим, пока топор цел. Добротный служит вдвое дольше и продаётся дороже.
+int Lasts(int quality){
+ var w=Village.New();w.World.Hero.Give(Items.Axe,1,quality);int n=0;
+ for(;n<200;n++){
+  w.Stumps.Clear();w.World.Hero.Wood=0;var tree=Enumerable.Range(0,Village.W*Village.H).Select(i=>new P(i%Village.W,i/Village.W)).First(q=>w.TileAt(q)=='T'&&!w.Rim(q)&&w.Passable(q+new P(1,0)));
+  w.Player=tree+new P(1,0);if(!w.Use(tree))break;
+ }
+ Check(w.World.Hero.Count(Items.Axe)==1&&w.World.Hero.Working(Items.Axe)==null&&w.Journal.Count(l=>l.Contains("осталось 5"))==1&&w.Journal.Any(l=>l.Contains("сломана")),"axe warns, breaks and stays in the bag "+quality);
+ return n;
+}
+int plain30=Lasts(0),fine30=Lasts(1);Check(plain30==30&&fine30==60,$"fine axe lasts longer: {plain30} and {fine30}");
+Being Zhd(Village x)=>x.Folks.First(n=>n.Role=="sawyer");Being Brn(Village x)=>x.Folks.First(n=>n.Role=="smith");
+Check(v.Price(Zhd(v),false,Items.Axe,1)>v.Price(Zhd(v),false,Items.Axe,0)&&v.Price(Zhd(v),false,Items.Axe,1,30)<v.Price(Zhd(v),false,Items.Axe,1),"quality and wear set the price");
+// Изнашивает только работа: ожидание, ходьба, осмотр и отказ — нет.
+v=Village.New();smith30=v.World.Hero;smith30.Give(Items.Club,1);v.Wield(Items.Club);v.Player=spotA;for(int i=0;i<20;i++){v.Wait();v.Step(Village.Dir[i%4]);}
+Check(smith30.Count(Items.Club,0)==1,"waiting and walking wear nothing");
+v=Duel(Village.New(),99);smith30=v.World.Hero;smith30.Give(Items.Club,1);smith30.Hand=Items.Club;var foe30=v.Folks.First(n=>n.Role=="wolf"&&n.At.Dist(v.Player)==1);v.Use(foe30.At);
+Check(smith30.Count(Items.Club,0,1)==1&&smith30.Hand==Items.Club,"one blow is one wear");
+v.HP=10;smith30.Reset(smith30.Items.First(s=>s.Id==Items.Club),23);v.Use(foe30.At);Check(smith30.Hand==null&&smith30.Count(Items.Club)==1&&v.Weapon=="Кулаки"&&!v.Wield(Items.Club),"broken weapon leaves the hand and cannot be wielded");
+v=Duel(Village.New(),99);v.Sword=null;v.Use(v.Folks.First(n=>n.Role=="wolf"&&n.At.Dist(v.Player)==1).At);Check(v.Armed&&!Json(v).Contains("\"Wear\""),"unique blade never wears");
+// Сломанный топор не рубит и не мастерит, в дело идёт целый.
+v=Village.New();smith30=v.World.Hero;smith30.Give(Items.Axe,1,1,60);smith30.Wood=2;Check(v.Block(Crafts.Get("club")).Contains("сломан")&&smith30.Yield==1,"broken axe gives no bonus and makes nothing");
+smith30.Give(Items.Axe,1);v.Player=spotA;Check(v.Craft("club")&&smith30.Count(Items.Axe,0,1)==1&&smith30.Count(Items.Axe,1,60)==1,"the working axe does the job");
+// Состояние экземпляра: земля, подъём, загрузка, смена жизни, гибель.
+v=Village.New();smith30=v.World.Hero;smith30.Give(Items.Axe,1,0,7);smith30.Give(Items.Axe,1,0,19);v.Player=spotA;
+Check(v.PutDown(Items.Axe,0,1,19)&&v.Piles(spotA).Single() is {Wear:19}&&smith30.Count(Items.Axe,0,7)==1,"wear lies on the ground with its axe");
+v=Reload(v);Check(v.Piles(spotA).Single().Wear==19&&v.World.Hero.Count(Items.Axe,0,7)==1&&Json(Reload(v))==Json(v),"wear survives reload");
+Check(v.Use(v.Player)&&v.World.Hero.Count(Items.Axe,0,19)==1&&v.World.Hero.Count(Items.Axe)==2,"wear is picked up as it was");
+v.HP=1;v.Player=v.Folks.First(n=>n.Role=="wolf").At+new P(-1,0);P end30=v.Player;while(v.HP>0)v.Wait();Check(v.Piles(end30).Where(s=>s.Id==Items.Axe).Select(s=>s.Wear).SequenceEqual(new[]{7,19}),"wear lies at the grave");
+// Починка у горна: новичок поднимает добротный топор до половины, мастер полностью.
+Village Hearth(){var x=Village.New();x.Player=new(12,11);Brn(x).At=new(13,11);return x;}
+v=Hearth();smith30=v.World.Hero;smith30.Give(Items.Axe,1,1,50);var worn30=smith30.Items.Single();
+Check(Free(v,()=>v.Mend(Items.Axe,1,50,false))&&smith30.Count(Items.Axe,1,50)==1,"no ore, no repair");
+v.Ore=2;Check(v.Quote(worn30,false).Contains("17% → 50%")&&v.Mend(Items.Axe,1,50,false)&&smith30.Count(Items.Axe,1,30)==1&&v.Ore==1&&Lvl(v,Skills.Smithing)==1,"novice restores a half and learns");
+smith30.Skills.Clear();smith30.Reset(smith30.Items.First(s=>s.Id==Items.Axe),30);
+Check(Free(v,()=>v.Mend(Items.Axe,1,30,false))&&v.Ore==1&&smith30.Skills.Count==0,"useless repair costs and teaches nothing");
+Check(Free(v,()=>v.Mend(Items.Axe,0,0,false))&&Free(v,()=>v.Mend(Items.Axe,1,0,true))&&smith30.Skills.Count==0&&smith30.Money==0,"whole or missing thing is not repaired");
+smith30.Progress(Skills.Smithing).Practice=1;Check(v.Mend(Items.Axe,1,30,false)&&smith30.Count(Items.Axe,1)==1&&v.Ore==0,"smith restores it whole");
+v=Hearth();v.Ore=1;v.World.Hero.Give(Items.Axe,1,0,3);v.Mend(Items.Axe,0,3,false);Check(v.World.Hero.Count(Items.Axe,0)==1&&v.World.Hero.Skills.Count==0,"small fix teaches nothing");
+// Бран чинит за деньги, они остаются у него. Оружие остаётся в руке.
+v=Hearth();smith30=v.World.Hero;smith30.Give(Items.Club,1,0,12);smith30.Hand=Items.Club;smith30.Money=2;int fee30=Village.Fee(smith30.Items.Single());
+Check(fee30==3&&Free(v,()=>v.Mend(Items.Club,0,12,true)),"not enough money for the smith");
+smith30.Money=5;int till30=Brn(v).Shop!.Money;Brn(v).At=v.Player+new P(1,0);Check(Ask(v,Brn(v),"mend") is {Ready:true} offer30&&offer30.Text.Contains("монет 3")&&v.Say(Brn(v),"mend").spent&&smith30.Money==2&&Brn(v).Shop!.Money==till30+3&&smith30.Count(Items.Club,0)==1&&smith30.Hand==Items.Club&&smith30.Skills.Count==0,"smith repairs for money kept in his till");
+Brn(v).At=v.Player+new P(1,0);Check(Ask(v,Brn(v),"mend")==null,"nothing worn, nothing offered");
+v.World.Hero.Give(Items.Axe,1,0,9);smith30.Money=9;v.Wanted=true;Check(Free(v,()=>v.Mend(Items.Axe,0,9,true)),"smith does not serve a wanted thief");
+// Полный перебор: купить изношенное, починить у Брана и продать невыгодно при любой торговле.
+bool dry30=true;
+foreach(int trade in new[]{0,1,2})foreach(var t in Market.All.Where(t=>t.Sells>0&&Items.Full(t.Id,t.Quality)>0))for(int w=0;w<=Items.Full(t.Id,t.Quality);w++){
+ var x=Village.New();x.World.Hero.Progress(Skills.Trading).Practice=trade;var seller=x.Folks.First(n=>n.Role==t.Role);
+ int cost=x.Price(seller,true,t.Id,t.Quality,w)+Village.Fee(new Stack{Id=t.Id,Quality=t.Quality,Wear=w});
+ foreach(var u in x.Folks.Where(n=>n.Shop!=null))dry30&=x.Price(u,false,t.Id,t.Quality)<cost&&x.Price(u,false,t.Id,t.Quality,w)<x.Price(seller,true,t.Id,t.Quality,w);
+ foreach(var u in x.Folks.Where(n=>n.Shop!=null&&x.Price(n,false,t.Id,t.Quality)>0))dry30&=x.Price(u,false,t.Id,t.Quality)-x.Price(u,false,t.Id,t.Quality,w)<=Village.Fee(new Stack{Id=t.Id,Quality=t.Quality,Wear=w});
+}
+Check(dry30,"repair and resale never print money");
+// Приёмка: два топора разного качества, один продан изношенным, наследник выкупает и чинит.
+v=Hearth();smith30=v.World.Hero;v.Ore=2;Check(v.Craft("axe")&&v.Craft("axe")&&smith30.Count(Items.Axe,0)==1&&smith30.Count(Items.Axe,1)==1,"plain and fine axes from one forge");
+for(int i=0;i<24;i++)smith30.Reset(smith30.Working(Items.Axe)!,smith30.Working(Items.Axe)!.Wear+1);
+Meet(v,"sawyer");Check(v.Deal(Zhd(v),false,Items.Axe,1,1,24)&&smith30.Money==5&&Zhd(v).Shop!.Count(Items.Axe,1,24)==1,"worn axe is sold as worn");
+v=Reload(v);v.Next();var heir30=v.World.Hero;heir30.Money=8;Meet(v,"sawyer");Check(v.Deal(Zhd(v),true,Items.Axe,1,1,24)&&heir30.Count(Items.Axe,1,24)==1&&heir30.Money==0,"heir buys back the same axe");
+v.Ore=1;heir30.Progress(Skills.Smithing).Practice=1;v.Player=new(12,11);Check(v.Mend(Items.Axe,1,24,false)&&heir30.Count(Items.Axe,1)==1&&heir30.Yield==2,"heir makes it whole");

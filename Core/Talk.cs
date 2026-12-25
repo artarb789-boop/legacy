@@ -26,7 +26,7 @@ public sealed partial class Village {
    "guard"=>"«В деревне спокойно. Пусть так и будет».",
    "sawyer"=>Taught(a)?"«Рука уже увереннее. О чём спросишь?»":"«Дерево счёт любит. Спрашивай, пока пила остывает».",
    "old"=>$"«{World.Lives[a.Old].Name}, жизнь {a.Old+1}. Теперь дорога твоя».",
-   _=>HP<10?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
+   _=>!Healthy?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
  }
  static string Quote(string line)=>line[(line.IndexOf(": «")+2)..];
  public List<Reply> Replies(Being a){
@@ -36,6 +36,7 @@ public sealed partial class Village {
     if(Stocked||Wanted||Grudge)list.Add(new("trade","Отдать 1 руду за клинок",true,Unsold));
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
     list.Add(new("shop","Торговать",false,Refusal));
+    if(Refusal==""&&Shabby is Stack old)list.Add(new("mend",$"Починить: {old.Title.ToLower()}, монет {Fee(old)}",true,Unfixed(old,true)));
     list.Add(new("blade","Что скажешь о клинке?"));
     if(a.Memories.Any(m=>m.Kind=="theft"))list.Add(new("theft","Расскажи о краже"));
     list.Add(new("axe","Как сделать топор?"));break;
@@ -50,7 +51,8 @@ public sealed partial class Village {
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
     list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));break;
    default:
-    list.Add(new("heal","Перевязать раны, +"+Math.Min(4,10-HP)+" здоровья",true,HP>=10?"Ран нет.":""));
+    list.Add(new("heal",(World.Hero.Wound?"Закрыть рану, +":"Перевязать раны, +")+Math.Min(4,10-HP)+" здоровья",true,Healthy?"Ран нет.":""));
+    if(a.Shop!=null)list.Add(new("shop","Торговать"));
     list.Add(new("wolves","Кого бояться за рекой?"));list.Add(new("village","Чем живёт деревня?"));break;
   }
   list.Add(new(Leave,"Уйти"));return list;
@@ -62,6 +64,7 @@ public sealed partial class Village {
   if(!reply.Ready)return (reply.Reason,false);
   if(id=="shop")return (Terms(a),false);
   if(!reply.Deed)return (Answer(a,id),false);
+  if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
   string line;
   if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
   else{
