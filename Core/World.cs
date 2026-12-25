@@ -30,9 +30,39 @@ public sealed class Life : IJsonOnDeserialized {
     public int Died {get;set;}=-1;
     public int[] Habits {get;set;}=new int[4];
     public int[] Learned {get;set;}=new int[3];
-    // Инструмент, древесина и навыки принадлежат жизни, поэтому следующий герой начинает без них.
-    public bool Axe {get;set;}
-    public int Wood {get;set;}
+    // Вещи и навыки принадлежат жизни, поэтому следующий герой начинает без них.
+    public List<Stack> Items {get;set;}=[];
+    [JsonIgnore] public bool Axe {get=>Count(Legacy.Items.Axe)>0;set{if(value!=Axe)Set(Legacy.Items.Axe,value?1:0);}}
+    [JsonIgnore] public int Wood {get=>Count(Legacy.Items.Wood);set=>Set(Legacy.Items.Wood,value);}
+    // Прежние поля. После загрузки переходят в Items, в новый JSON не пишутся.
+    [JsonInclude,JsonPropertyName("Axe"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal bool? OldAxe {get;set;}
+    [JsonInclude,JsonPropertyName("Wood"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal int? OldWood {get;set;}
+    public int Count(string id)=>Items.Where(s=>s.Id==id).Sum(s=>s.Count);
+    public int Count(string id,int quality)=>Items.Where(s=>s.Same(id,quality)).Sum(s=>s.Count);
+    public void Give(string id,int count,int quality=0){
+        if(count<=0)return;
+        if(Items.FirstOrDefault(s=>s.Same(id,quality)) is Stack own)own.Count+=count;
+        else Items.Add(new(){Id=id,Count=count,Quality=quality});
+    }
+    public bool Lose(string id,int count,int quality){
+        if(count<=0||Count(id,quality)<count)return false;
+        Items.First(s=>s.Same(id,quality)).Count-=count;Items.RemoveAll(s=>s.Count<=0);return true;
+    }
+    // Расход материала: сперва худшее качество.
+    public bool Spend(string id,int count){
+        if(count<0||Count(id)<count)return false;
+        while(count>0){var s=Items.Where(s=>s.Id==id).MinBy(s=>s.Quality)!;int part=Math.Min(count,s.Count);Lose(id,part,s.Quality);count-=part;}
+        return true;
+    }
+    public void Set(string id,int count){int has=Count(id);if(count>has)Give(id,count-has);else Spend(id,has-count);}
+    // Занятое место в половинах.
+    [JsonIgnore] public int Used=>Items.Sum(s=>s.Count*s.Info.Weight)-Items.Where(s=>s.Info.Tool).Select(s=>s.Info).Distinct().Sum(i=>i.Weight);
+    // Сколько таких вещей ещё поместится.
+    public int Fits(string id){
+        var i=Legacy.Items.Info(id);
+        if(i.Weight==0)return int.MaxValue;
+        return Math.Max(0,Load*2-Used)/i.Weight+(i.Tool&&Count(id)==0?1:0);
+    }
     public Stats Stats {get;set;}=new();
     public Dictionary<string,Progress> Skills {get;set;}=[];
     // Биография выбирается один раз. В старых сохранениях её нет, и герой остаётся странником.
@@ -53,7 +83,7 @@ public sealed class Life : IJsonOnDeserialized {
         if(!Skills.TryGetValue(skill,out var p))Skills[skill]=p=new();
         return p;
     }
-    // Сколько древесины уносит герой и сколько умеет взять с одного дерева.
+    // Сколько мест в сумке и сколько умеет взять с одного дерева.
     [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics))+Sum(t=>t.Load));
     [JsonIgnore] public int Yield=>Level(Legacy.Skills.Woodcutting)>0?2:1;
     // Разовый выбор навыка из прежней версии. После загрузки переходит в Skills, в новый JSON не пишется.
@@ -65,6 +95,9 @@ public sealed class Life : IJsonOnDeserialized {
         if(Skill=="carpentry")Keep(Legacy.Skills.Woodcutting,1);
         else if(Felled==true){var wood=Legacy.Skills.Info(Legacy.Skills.Woodcutting);Progress(wood.Id).Train(wood.Exp,wood.Cap);}
         Felled=null;Skill=null;
+        if(OldAxe==true)Give(Legacy.Items.Axe,1);
+        Give(Legacy.Items.Wood,OldWood??0);
+        OldAxe=null;OldWood=null;
     }
     public int Style=>Array.IndexOf(Habits,Habits.Max());
     public bool Peaceful=>Habits.Sum()==0 || Style==3;

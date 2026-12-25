@@ -46,8 +46,8 @@ public sealed class Village : IJsonOnDeserialized {
  public static readonly P[] Dir=[new(0,-1),new(-1,0),new(1,0),new(0,1)];
  public static readonly string[] Names=["Ивар","Мира","Велес","Рада","Горан","Лада","Эрик","Злата"];
  // Версия устройства мира: 0 — сохранения 0.4, 1 — появилась слобода, 2 — вторая местность,
- // 3 — прежние герои не перекрывают проходы.
- public const int Layout=3;
+ // 3 — прежние герои не перекрывают проходы, 4 — вещи лежат стопками.
+ public const int Layout=4;
  public int Version {get;set;}
  // Местность героя. Жители, могилы, пни и настил ниже относятся к ней, остальные местности лежат в Away.
  public string Map {get;set;}=Regions.SolDol;
@@ -68,11 +68,14 @@ public sealed class Village : IJsonOnDeserialized {
  public List<P> Graves {get;set;}=[];
  public HashSet<P> Stumps {get;set;}=[];
  public HashSet<P> Planks {get;set;}=[];
+ public List<Loot> Ground {get;set;}=[];
  // Куда герой шагнул или попытался шагнуть последним. Направляет E, когда рядом несколько клеток воды.
  public P Facing {get;set;}
  public int Turn {get;set;}
  public int HP {get;set;}=10;
- public int Ore {get;set;}
+ [JsonIgnore] public int Ore {get=>World.Hero.Count(Items.Ore);set=>World.Hero.Set(Items.Ore,value);}
+ // Прежнее поле руды. После загрузки руда переходит к герою.
+ [JsonInclude,JsonPropertyName("Ore"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal int? OldOre {get;set;}
  public bool Legal {get;set;}
  public bool Wanted {get;set;}
  public bool Restored {get;set;}
@@ -88,6 +91,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(SmithMemory!=null&&Folks.FirstOrDefault(a=>a.Role=="smith") is Being smith&&smith.Memories.Count==0)
    foreach(var t in SmithMemory)smith.Memories.Add(new(){Kind="theft",Life=t.Life,Turn=t.Turn,Closed=t.Returned,Heard=t.Heard??[]});
   SmithMemory=null;
+  World.Hero.Give(Items.Ore,OldOre??0);OldOre=null;
   Upgraded=Version<Layout;
   Expand();
  }
@@ -98,8 +102,69 @@ public sealed class Village : IJsonOnDeserialized {
    Clear(Map,Folks,Stumps,Planks,Player);
    foreach(var (id,a) in Away)Clear(id,a.Folks,a.Stumps,a.Planks,null);
   }
+  if(Version<4)Inherit();
   Version=Layout;
  }
+ // Клетка тайника у тракта в Соль-Доле. Отмечена, пока в ней лежат вещи из старого сохранения.
+ public static readonly P Cache=new(14,20);
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Cached {get;set;}
+ // Раньше вещи погибших оставались недоступны. Теперь они лежат у могил.
+ void Inherit(){
+  (string Id,List<Being> Folks,List<P> Graves,List<Loot> Ground)[] lands=[(Map,Folks,Graves,Ground),..Away.Select(a=>(a.Key,a.Value.Folks,a.Value.Graves,a.Value.Ground))];
+  // Одна запись в Graves — одна смерть, координаты могут повторяться. Известные смерти вычитаются по одной.
+  var rest=lands.Select(l=>l.Graves.ToList()).ToArray();bool clear=true;
+  if(HP<=0){
+   Spill(World.Hero,Ground,Player);
+   if(rest[0].LastIndexOf(Player) is >=0 and int last)rest[0].RemoveAt(last);
+  }
+  for(int i=0;i<lands.Length;i++)foreach(var a in lands[i].Folks.Where(a=>a.Role=="old"&&a.Hp<=0)){
+   Spill(World.Lives[a.Old],lands[i].Ground,a.At);rest[i].Remove(a.At);
+   // Из нескольких могил на клетке неизвестно, какая чужая: порядок остальных уже не восстановить.
+   if(rest[i].Contains(a.At)&&rest[i].Distinct().Count()>1)clear=false;
+  }
+  var fallen=World.Lives.SkipLast(1).Where((l,i)=>l.Died>=0&&!lands.Any(k=>k.Folks.Any(a=>a.Old==i))).ToList();
+  // Порядок могил совпадает с порядком жизней только внутри одной местности.
+  int land=Array.FindIndex(rest,g=>g.Count>0);
+  if(clear&&land>=0&&rest.Count(g=>g.Count>0)==1&&rest[land].Count==fallen.Count){
+   for(int i=0;i<fallen.Count;i++)Spill(fallen[i],lands[land].Ground,rest[land][i]);
+   return;
+  }
+  var town=lands.First(l=>l.Id==Regions.SolDol).Ground;
+  foreach(var l in fallen){Cached|=l.Items.Count>0||l.Money>0;Spill(l,town,Cache);}
+  if(Cached)Add("Старые записи не говорят, где чья могила. Вещи погибших собраны в тайнике у тракта в Соль-Доле. M — карта.");
+ }
+ [JsonIgnore] public bool Marked=>Cached&&Town&&Piles(Cache).Any();
+ static void Drop(List<Loot> ground,P at,string id,int count,int quality){
+  if(count<=0)return;
+  if(ground.FirstOrDefault(s=>s.At==at&&s.Same(id,quality)) is Loot pile)pile.Count+=count;
+  else ground.Add(new(){At=at,Id=id,Count=count,Quality=quality});
+ }
+ // Все обычные вещи и деньги жизни остаются на земле. Меч и сердце живут по своим правилам.
+ static void Spill(Life who,List<Loot> ground,P at){
+  foreach(var s in who.Items)Drop(ground,at,s.Id,s.Count,s.Quality);
+  Drop(ground,at,Items.Coin,who.Money,0);
+  who.Items.Clear();who.Money=0;
+ }
+ public IEnumerable<Loot> Piles(P p)=>Ground.Where(s=>s.At==p).OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality);
+ string Burden=>$"Груз: {Items.Places(World.Hero.Used)} из {Room}.";
+ // Кладёт вещи под ноги. Неверное количество ничего не меняет.
+ public bool PutDown(string id,int quality,int count){
+  if(HP<=0||!World.Hero.Lose(id,count,quality))return false;
+  Drop(Ground,Player,id,count,quality);
+  Add($"На земле: {Items.Info(id).Name.ToLower()} ×{count}. {Burden}");Advance();return true;
+ }
+ // Берёт сколько помещается, но не больше count.
+ public bool PickUp(P from,string id,int quality,int count){
+  if(HP<=0||count<=0||from.Dist(Player)>1||Ground.FirstOrDefault(s=>s.At==from&&s.Same(id,quality)) is not Loot pile)return false;
+  int take=Math.Min(Math.Min(count,pile.Count),World.Hero.Fits(id));
+  if(take==0){Add("Больше не унести. I — вещи: что-нибудь можно положить.");return false;}
+  pile.Count-=take;if(pile.Count==0)Ground.Remove(pile);
+  if(Town&&from==Cache&&!Piles(Cache).Any())Cached=false;
+  if(id==Items.Coin)World.Hero.Money+=take;else World.Hero.Give(id,take,quality);
+  Add($"Поднято: {Items.Info(id).Name.ToLower()} ×{take}. {Burden}");Advance();return true;
+ }
+ // Что возьмёт E: первая стопка, для которой есть место.
+ Loot? Handy(P p)=>Piles(p).FirstOrDefault(s=>World.Hero.Fits(s.Id)>0)??Piles(p).FirstOrDefault();
  // Сохранение прочитано в старом формате: перед перезаписью нужна копия файла.
  [JsonIgnore] public bool Upgraded {get;set;}
  [JsonIgnore] public Region Land=>Regions.Get(Map);
@@ -115,7 +180,7 @@ public sealed class Village : IJsonOnDeserialized {
  [JsonIgnore] public int Id=>World.Lives.Count-1;
  [JsonIgnore] public int Room=>World.Hero.Load;
  // Сколько древесины герой возьмёт со следующего дерева с учётом места.
- [JsonIgnore] public int Take=>Math.Clamp(Room-World.Hero.Wood,0,World.Hero.Yield);
+ [JsonIgnore] public int Take=>Math.Min(World.Hero.Fits(Items.Wood),World.Hero.Yield);
  // Местность, где остался меч: на земле или у прежнего героя. null — меч при герое.
  [JsonIgnore] public string? SwordAt=>TakenBy>=0?(Folks.Any(a=>a.Old==TakenBy)?Map:Away.FirstOrDefault(k=>k.Value.Folks.Any(a=>a.Old==TakenBy)).Key??Map):Sword==null?null:SwordIn;
  [JsonIgnore] public string? HeartAt=>Heart==null?null:HeartIn;
@@ -217,6 +282,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"});
   if(p==Blade)return "Клинок «Заря» · урон 4";
   if(p==Relic)return "Сердце шагохода";
+  if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Info.Name} ×{s.Count}"+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
   return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
@@ -229,6 +295,7 @@ public sealed class Village : IJsonOnDeserialized {
   foreach(var p in spots)if(Workable(p)&&TileAt(p)!='~')return p;
   // На мосту и настиле вода с нескольких сторон, поэтому там нужна сторона взгляда.
   if(TileAt(Player) is not ('+' or 'n'))foreach(var p in spots)if(Workable(p))return p;
+  foreach(var p in spots)if(Handy(p)!=null)return p;
   return null;
  }
  // Что можно прочесть или осмотреть без расхода хода.
@@ -242,7 +309,7 @@ public sealed class Village : IJsonOnDeserialized {
  // Куда ведёт клетка перехода.
  public string? Exit(P p)=>TileAt(p) switch{'G'=>Regions.IronPass,'U'=>Regions.SolDol,_=>null};
  [JsonIgnore] public bool Read=>Readers.Contains(Id);
- public string Verb(P p)=>p==Blade?(Spot(p,Table)&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Relic?"Забрать сердце":Spot(p,Mine)?"Добыть руду":Spot(p,Altar)?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":Graves.Contains(p)?"Осмотреть":Exit(p) is string to?(to==Regions.SolDol?"Вернуться в Соль-Дол":"Выйти на Железный перевал"):TileAt(p)=='j'&&!Read?"Прочитать журнал":TileAt(p)=='F'?"Сковать топор":TileAt(p)=='T'?"Срубить":TileAt(p)=='~'?"Положить настил · 1 древесина":"Осмотреть";
+ public string Verb(P p)=>p==Blade?(Spot(p,Table)&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Relic?"Забрать сердце":Spot(p,Mine)?"Добыть руду":Spot(p,Altar)?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":Handy(p) is Loot s?"Подобрать · "+s.Info.Name.ToLower()+" ×"+Math.Max(1,Math.Min(s.Count,World.Hero.Fits(s.Id))):Graves.Contains(p)?"Осмотреть":Exit(p) is string to?(to==Regions.SolDol?"Вернуться в Соль-Дол":"Выйти на Железный перевал"):TileAt(p)=='j'&&!Read?"Прочитать журнал":TileAt(p)=='F'?"Сковать топор":TileAt(p)=='T'?"Срубить":TileAt(p)=='~'?"Положить настил · 1 древесина":"Осмотреть";
  public bool Step(P d){
   if(HP<=0||!Dir.Contains(d))return false;
   var next=Player+d;Facing=d;
@@ -267,8 +334,8 @@ public sealed class Village : IJsonOnDeserialized {
    }else Add("В руках клинок «Заря». Урон 4.");
    Origin=World.Hero.Name+" · ход "+Turn;Sword=null;
   }else if(Spot(p,Mine)){
-   if(Ore>0){Add("У тебя уже есть руда для обмена.");return false;}
-   Ore=1;Add("Ты добыл руду. Отнеси её на верстак кузнеца или к горну.");Practice(Skills.Mining);
+   if(World.Hero.Fits(Items.Ore)==0){Add("Для руды нет места. I — вещи: что-нибудь можно положить.");return false;}
+   World.Hero.Give(Items.Ore,1);Add("Ты добыл руду. Отнеси её на верстак кузнеца или к горну.");Practice(Skills.Mining);
   }else if(p==Relic){
    Heart=null;World.Key.Owner=Id;World.Key.History.Add(World.Hero.Name+" забирает сердце.");
    Add("В груди машины ещё есть тепло. Возвращайся к колоколу.");
@@ -296,7 +363,8 @@ public sealed class Village : IJsonOnDeserialized {
     case "sawyer":Teach(a);break;
     default: HP=Math.Min(10,HP+4);Add("Яра перевязала раны. За переправой водятся волки.");break;
    }
-  }else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
+  }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count);
+  else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(Exit(p) is string to)return Travel(to);
   else if(TileAt(p)=='j'&&!Read)Study();
   else if(Sight(p) is string sight){Add(sight);return false;}
@@ -344,16 +412,16 @@ public sealed class Village : IJsonOnDeserialized {
   if(Rim(p)){Add("Это край леса. Здесь рубить нельзя.");return false;}
   if(!hero.Axe){Add("Нужен топор. Его куют у горна из 1 руды.");return false;}
   int take=Take;
-  if(take==0){Add($"Больше не унести. Древесина: {hero.Wood} из {Room}.");return false;}
+  if(take==0){Add($"Больше не унести. {Burden}");return false;}
   string less=take<hero.Yield?$" Места хватило на {take} вместо {hero.Yield}.":"";
-  Stumps.Add(p);hero.Wood+=take;Add($"Дерево срублено.{less} Древесина: {hero.Wood} из {Room}.");
+  Stumps.Add(p);hero.Wood+=take;Add($"Дерево срублено.{less} {Burden}");
   Practice(Skills.Woodcutting);return true;
  }
  bool Lay(P p){
   var hero=World.Hero;
   if(hero.Wood<1){Add("Для настила нужна 1 древесина. Сруби дерево топором.");return false;}
   bool full=hero.Wood>=Room;
-  Planks.Add(p);hero.Wood--;Add($"Настил уложен. Древесина: {hero.Wood} из {Room}.");
+  Planks.Add(p);hero.Wood--;Add($"Настил уложен. {Burden}");
   Practice(Skills.Carpentry);
   // Атлетику учит донесённый полный груз, а не ходьба туда и обратно.
   if(full)Practice(Skills.Athletics);
@@ -391,9 +459,9 @@ public sealed class Village : IJsonOnDeserialized {
  void Clock(){Turn++;if(Turn%60==0)World.Tick();}
  // Оставляет текущую местность замороженной и открывает другую с того места, где она остановилась.
  void Enter(string id,Area next){
-  Away[Map]=new(){Local=Local,Folks=Folks,Graves=Graves,Stumps=Stumps,Planks=Planks};
+  Away[Map]=new(){Local=Local,Folks=Folks,Graves=Graves,Stumps=Stumps,Planks=Planks,Ground=Ground};
   Away.Remove(id);Map=id;Paused=Turn-next.Local;
-  Folks=next.Folks;Graves=next.Graves;Stumps=next.Stumps;Planks=next.Planks;Facing=default;
+  Folks=next.Folks;Graves=next.Graves;Stumps=next.Stumps;Planks=next.Planks;Ground=next.Ground;Facing=default;
  }
  // Переход стоит ровно один общий ход. Местный ход при этом не идёт ни там, ни здесь.
  bool Travel(string id){
@@ -447,7 +515,7 @@ public sealed class Village : IJsonOnDeserialized {
   foreach(var a in Folks.Where(x=>x.Hp>0)){
    int dist=a.At.Dist(Player);
    if(a.Role=="old"&&World.Lives[a.Old].Died>=0){
-    if(TakenBy==a.Old){TakenBy=-1;Sword=a.At;SwordIn=Map;}a.Hp=0;Graves.Add(a.At);continue;
+    if(TakenBy==a.Old){TakenBy=-1;Sword=a.At;SwordIn=Map;}a.Hp=0;Graves.Add(a.At);Spill(World.Lives[a.Old],Ground,a.At);continue;
    }
    if(a.Role=="guard"&&Wanted||a.Role=="wolf"&&dist<7){
     if(dist==1){
@@ -470,7 +538,7 @@ public sealed class Village : IJsonOnDeserialized {
  void Die(){
   if(Armed&&TakenBy<0){Sword=Player;SwordIn=Map;}
   if(Carry){Heart=Player;HeartIn=Map;World.Key.Owner=-1;World.Key.History.Add("Сердце потеряно при гибели "+World.Hero.Name);}
-  Graves.Add(Player);World.Hero.Died=World.Month;
+  Graves.Add(Player);Spill(World.Hero,Ground,Player);World.Hero.Died=World.Month;
   Add(World.Hero.Name+" погиб. Вещи остались там, где он пал.");
  }
  // Имя героя, который придёт следующим.
@@ -489,7 +557,7 @@ public sealed class Village : IJsonOnDeserialized {
   // Новый герой приходит в Соль-Дол. Прежняя местность замирает вместе с оставшимся там героем.
   if(!Town)Enter(Regions.SolDol,Away[Regions.SolDol]);
   World.Retire(Heir,0);World.Hero.Begin(build);
-  HP=10;Ore=0;Wanted=false;Facing=default;
+  HP=10;Wanted=false;Facing=default;
   Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Passable(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
   Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");return true;
  }
