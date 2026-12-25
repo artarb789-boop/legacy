@@ -87,7 +87,7 @@ v=Reload(v);var said=Talk(v,"smith");
 Check(Says(said,"твоих рук")&&Says(said,"ты возвращаешь")&&!Says(said,"не вернулся")&&Says(said,"Принеси руду"),"same hero reminded of theft and return after reload");
 Check(v.World.Here.Trust==trust&&v.Thefts==stolen&&v.HP>0,"memory adds no penalty");
 v.Ore=1;said=Talk(v,"smith");
-Check(v.Legal&&v.Ore==0&&Says(said,"Мы в расчёте")&&Says(said,"твоих рук"),"trade works for remembered thief");
+Check(v.Legal&&v.Ore==0&&Says(said,"Мы в расчёте")&&!Says(said,"твоих рук"),"trade works for remembered thief");
 v.Next();said=Talk(v,"smith");
 Check(Says(said,"Вор — Ивар, не ты")&&Says(said,"мне вернули")&&!Says(said,"твоих рук"),"new hero hears of returned sword");
 v=Thief();v.Drop();
@@ -133,3 +133,28 @@ Check(Json(plain)==Json(loaded),"same memory after two lives with and without re
 plain=Lives(true,false);loaded=Lives(true,true);
 Check(loaded.SmithMemory.Count==0&&loaded.TakenBy==0,"secret theft stays secret for two heirs");
 Check(Json(plain)==Json(loaded),"same secret after two lives with and without reload");
+// Бран напоминает о событии один раз каждой жизни.
+void Steal(Village x){x.Folks.First(n=>n.Role=="smith").At=new(13,13);x.Player=new(15,14);x.Use(Village.Table);}
+v=Thief();Talk(v,"smith");
+Check(v.Wanted&&v.SmithMemory[0].Heard.Count==0,"chase talk does not spend reminder");
+Talk(v,"guard");said=Talk(v,"smith");var next=Talk(v,"smith");
+Check(said.Count(l=>l.Contains("кража меча"))==1&&Says(said,"ты возвращаешь")&&!Says(said,"снова"),"theft and return told in one line");
+Check(!Says(next,"кража")&&Says(next,"Принеси руду"),"second talk keeps only usual line");
+v=Reload(v);Check(!Says(Talk(v,"smith"),"кража"),"no repeat after reload");
+Steal(v);Check(v.Wanted&&v.SmithMemory.Count==2,"second seen theft is a new event");
+Talk(v,"guard");said=Talk(v,"smith");
+Check(said.Count(l=>l.Contains("кража меча"))==1&&Says(said,"снова твоих рук")&&Says(said,"ты возвращаешь"),"repeated theft told as repeated");
+Check(!Says(Talk(v,"smith"),"кража"),"older theft is not replayed");
+v.Player=new(15,14);v.Folks.First(n=>n.Role=="smith").At=new(22,18);v.Use(Village.Table);
+Check(v.Armed&&!v.Wanted&&v.SmithMemory.Count==2&&!Says(Talk(v,"smith"),"кража"),"secret theft does not renew reminder");
+v.Next();v.World.Hero.Name="Ивар";v=Reload(v);said=Talk(v,"smith");
+Check(Says(said,"снова кража меча")&&Says(said,"не ты")&&!Says(said,"твоих рук"),"namesake heir told apart by life id");
+v=Reload(v);Check(!Says(Talk(v,"smith"),"кража"),"heir hears it once");
+v.Next();Check(Says(Talk(v,"smith"),"не ты")&&!Says(Talk(v,"smith"),"кража"),"each next heir hears it once");
+v=Thief();Talk(v,"guard");v.Next();Talk(v,"smith");v.TakenBy=-1;v.Sword=Village.Table;Steal(v);Talk(v,"guard");said=Talk(v,"smith");
+Check(v.SmithMemory.Count==2&&Says(said,"твоих рук")&&!Says(said,"снова")&&!Says(Talk(v,"smith"),"Вор"),"own theft outranks earlier thief and hides him after");
+v=Thief();Talk(v,"guard");Talk(v,"smith");
+var older=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();
+Check(older["SmithMemory"]![0]!.AsObject().Remove("Heard"),"older save has no heard list");
+v=System.Text.Json.JsonSerializer.Deserialize<Village>(older.ToJsonString())!;
+Check(Says(Talk(v,"smith"),"твоих рук")&&!Says(Talk(v,"smith"),"кража"),"older save reminds once more");
