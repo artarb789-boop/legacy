@@ -12,6 +12,12 @@ public sealed class Being {
  public int Hp {get;set;}=5;
  public int Old {get;set;}=-1;
 }
+// Замеченная Браном кража. Life — индекс в World.Lives, он не меняется при смене героя.
+public sealed class Theft {
+ public int Life {get;set;}
+ public int Turn {get;set;}
+ public int Returned {get;set;}=-1;
+}
 public sealed class Village {
  public const int W=51,H=35;
  public static readonly P Spawn=new(16,18),Table=new(15,13),Mine=new(6,21),Ruins=new(42,16),Altar=new(20,20);
@@ -36,6 +42,7 @@ public sealed class Village {
  public int Waits {get;set;}
  public string Origin {get;set;}="Кузнец Бран · Соль-Дол";
  public int TakenBy {get;set;}=-1;
+ public List<Theft> SmithMemory {get;set;}=[];
  [JsonIgnore] public bool Armed=>Sword==null&&TakenBy<0;
  [JsonIgnore] public bool Carry=>Heart==null&&!Restored;
  [JsonIgnore] public int Id=>World.Lives.Count-1;
@@ -117,7 +124,7 @@ public sealed class Village {
     var smith=Folks.First(a=>a.Role=="smith");
     Wanted=House(smith.At)&&smith.At.Dist(Table)<=5;
     World.Hero.Habits[1]++;
-    if(Wanted){Thefts++;World.Here.Trust--;if(Thefts==2)Add("После второй кражи стража охраняет вход в кузницу.");Add("Бран заметил кражу и позвал стражника!");}
+    if(Wanted){SmithMemory.Add(new(){Life=Id,Turn=Turn});Thefts++;World.Here.Trust--;if(Thefts==2)Add("После второй кражи стража охраняет вход в кузницу.");Add("Бран заметил кражу и позвал стражника!");}
     else Add("Меч исчез со стола. Кузнец ничего не видел.");
    }else Add("В руках клинок «Заря». Урон 4.");
    Origin=World.Hero.Name+" · ход "+Turn;Sword=null;
@@ -137,11 +144,14 @@ public sealed class Village {
      a.Hp-=Armed?4:1;Add("Удар · "+a.Name+" · осталось сил: "+Math.Max(0,a.Hp));
      if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
     case "guard":
-     if(Wanted&&Armed){Sword=Table;Wanted=false;Add("Ты вернул меч. Стражник отступил.");}
+     if(Wanted&&Armed){
+      if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft theft)theft.Returned=Turn;
+      Sword=Table;Wanted=false;Add("Ты вернул меч. Стражник отступил.");}
      else Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");break;
     case "smith":
      if(Ore>0&&Sword==Table){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
-     else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");break;
+     else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");
+     if(!Wanted&&Recall() is string memory)Add(memory);break;
     case "old":
      Add(a.Name+" вспоминает прежнюю жизнь. "+(TakenBy==a.Old?"Дарит тебе «Зарю».":"Указывает путь к старой кузнице."));
      if(TakenBy==a.Old){TakenBy=-1;Sword=null;Legal=true;Origin=a.Name+" → "+World.Hero.Name;}break;
@@ -150,6 +160,14 @@ public sealed class Village {
   }else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else return false;
   Advance();return true;
+ }
+ // Своя кража важнее чужой. Без замеченных краж Бран молчит.
+ string? Recall(){
+  if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft own)
+   return $"Бран: «Помню ход {own.Turn}: кража меча — твоих рук дело. "+(own.Returned>=0?$"Но на ходу {own.Returned} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
+  if(SmithMemory.LastOrDefault() is Theft past)
+   return $"Бран: «Ход {past.Turn}, кража меча. Вор — {World.Lives[past.Life].Name}, не ты. "+(past.Returned>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
+  return null;
  }
  public void Wait(){if(HP>0){Waits++;Advance();}}
  public void Drop(){
