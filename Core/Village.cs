@@ -184,14 +184,18 @@ public sealed partial class Village : IJsonOnDeserialized {
  // Оружие: вещь в руке, иначе «Заря», иначе кулаки.
  [JsonIgnore] public string Weapon=>World.Hero.Hand is string id?Items.Info(id).Name:Armed?"Заря":"Кулаки";
  [JsonIgnore] public int Damage=>Might(World.Hero);
- int Might(Life who)=>(who.Hand is string id?Items.Info(id).Damage:Armed?4:1)+Math.Min(2,who.Level(Skills.Melee));
+ int Might(Life who)=>Math.Max(1,(who.Hand is string id?Items.Info(id).Damage:Armed?4:1)+Math.Min(2,who.Level(Skills.Melee))-(who.Wound?1:0));
+ // За сколько клеток зверь чует героя. Кровь слышно дальше.
+ [JsonIgnore] public int Scent=>World.Hero.Wound?9:6;
+ public const string Hurt="Рана: урон -1, звери чуют за 9 клеток.";
+ [JsonIgnore] public bool Healthy=>HP>=10&&!World.Hero.Wound;
  // Хищники, которых герой заметил, ближние первыми.
  [JsonIgnore] public List<Being> Threats=>HP<=0?[]:Folks.Where(a=>a.Role=="wolf"&&a.Hp>0&&a.At.Dist(Player)<=World.Hero.Sense).OrderBy(a=>a.At.Dist(Player)).ToList();
  [JsonIgnore] public string Warning{get{
   if(Threats.FirstOrDefault() is not Being a)return "";
   int dx=a.At.X-Player.X,dy=a.At.Y-Player.Y,far=a.At.Dist(Player);
   string side=Math.Abs(dx)>=Math.Abs(dy)?dx>0?"восток":"запад":dy>0?"юг":"север";
-  return $"{a.Name}: {side}, шагов {far}{(far<7?". Он тебя чует":". Он тебя ещё не чует")}";
+  return $"{a.Name}: {side}, шагов {far}{(far<=Scent?". Он тебя чует":". Он тебя ещё не чует")}";
  }}
  // Случай зависит только от хода, жизни и места нападающего, поэтому загрузка его не меняет.
  bool Lucky(Being a,int percent)=>Noise(Turn*13+a.At.X,a.At.Y*17+Id,28)%100<percent;
@@ -297,7 +301,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  public bool Workable(P p)=>TileAt(p) is 'F' or 'T' or '~'&&!Rim(p);
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
-  if(p==Player)return World.Hero.Name+" · ты";
+  if(p==Player)return World.Hero.Name+" · ты"+(World.Hero.Wound?" · "+Hurt:"");
   if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"});
   if(p==Blade)return "Клинок «Заря» · урон 4";
   if(p==Relic)return "Сердце шагохода";
@@ -396,7 +400,9 @@ public sealed partial class Village : IJsonOnDeserialized {
     Add(a.Name+" вспоминает прежнюю жизнь. "+(TakenBy==a.Old?"Дарит тебе «Зарю».":"Указывает путь к старой кузнице."));
     if(TakenBy==a.Old){TakenBy=-1;Sword=null;Legal=true;World.Hero.Hand=null;Origin=a.Name+" → "+World.Hero.Name;}break;
    case "sawyer":Teach(a);break;
-   default: HP=Math.Min(10,HP+4);Add("Яра перевязала раны. За переправой водятся волки.");break;
+   default:
+    if(Healthy){Add("Яра: «Раны нет, силы при тебе. За переправой водятся волки».");break;}
+    HP=Math.Min(10,HP+4);Add("Яра перевязала раны."+(World.Hero.Wound?" Рана закрыта.":"")+" За переправой водятся волки.");World.Hero.Wound=false;break;
   }
  }
  // Журнал учит один раз за жизнь, как и мастер.
@@ -439,7 +445,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(HP<=0)return "Герой погиб.";
   if(r.Station!='\0'&&!Beside(r.Station))return "Место работы: "+r.Place+". Встань вплотную.";
   if(r.Tool!=""&&hero.Count(r.Tool)==0)return "Нужен инструмент: "+Items.Info(r.Tool).Name.ToLower()+".";
-  if(hero.Count(r.Input)<r.Cost)return r.Input==Items.Ore?"Для топора нужна 1 руда. Жила лежит на западе.":$"Нужна древесина: {r.Cost}, при себе {hero.Count(r.Input)}.";
+  if(hero.Count(r.Input)<r.Cost)return r.Input==Items.Ore?"Для топора нужна 1 руда. Жила лежит на западе.":r.Input==Items.Cloth?"Нужна ткань. Её продаёт Яра.":$"Нужна древесина: {r.Cost}, при себе {hero.Count(r.Input)}.";
   // Работа, которая не увеличивает груз, разрешена и с перегруженной старой сумкой.
   int after=r.After(hero),most=Math.Max(Room*2,hero.Used);
   if(after>most)return $"Изделие не поместится. Освободи место: {Items.Places(after-most)}.";
@@ -451,7 +457,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   var hero=World.Hero;int count=r.Amount(hero),quality=r.Quality(hero);bool first=hero.Count(r.Item)==0;
   hero.Spend(r.Input,r.Cost);hero.Give(r.Item,count,quality);
   Add($"{Items.Title(r.Item,quality)}{(count>1?" ×"+count:"")} {r.Ready}."+(r.Item==Items.Axe&&first?" Встань вплотную к дереву и нажми E.":r.Item==Items.Club&&first?" Взять в руку можно в окне вещей, I.":" "+Burden));
-  Practice(r.Skill);return true;
+  if(r.Teaches)Practice(r.Skill);return true;
  }
  public bool Craft(string id){
   if(!Make(Crafts.Get(id)))return false;
@@ -513,6 +519,17 @@ public sealed partial class Village : IJsonOnDeserialized {
   var hero=World.Hero;if(hero.Back!=id||count<1||hero.Count(id,quality)<count)return "";
   var next=hero.Trial();next.Lose(id,count,quality);
   return next.Back==null&&next.Used>next.Load*2?$"Разгрузись: без мешка лишнего на {Items.Places(next.Used-next.Load*2)}.":"";
+ }
+ // Почему перевязь сейчас не нужна или не поможет. Пустая строка — можно.
+ [JsonIgnore] public string Unhealed=>HP<=0?"Герой погиб.":Healthy?"Ран нет, перевязь не нужна.":World.Hero.Count(Items.Bandage)==0?"Нет перевязи.":"";
+ public bool Treat(){
+  if(Unhealed is var why&&why!=""){Add(why);return false;}
+  var hero=World.Hero;bool real=hero.Wound;int was=HP;
+  hero.Spend(Items.Bandage,1);HP=Math.Min(10,HP+hero.Care);hero.Wound=false;
+  Add((real?"Рана перевязана":"Ссадины перевязаны")+$", +{HP-was} здоровья.");
+  // Учит только настоящая рана.
+  if(real)Practice(Skills.Aid);
+  Advance();return true;
  }
  bool Chop(P p){
   var hero=World.Hero;
@@ -626,7 +643,7 @@ public sealed partial class Village : IJsonOnDeserialized {
    if(a.Role=="old"&&World.Lives[a.Old].Died>=0){
     if(TakenBy==a.Old){TakenBy=-1;Sword=a.At;SwordIn=Map;}a.Hp=0;Graves.Add(a.At);Spill(World.Lives[a.Old],Ground,a.At);continue;
    }
-   if(a.Role=="guard"&&Wanted||a.Role=="wolf"&&dist<7){
+   if(a.Role=="guard"&&Wanted||a.Role=="wolf"&&dist<=Scent){
     if(dist==1){
      bool wild=a.Role=="wolf";
      if(Lucky(a,World.Hero.Evasion)){Add(a.Name+" промахивается: ты уходишь от удара.");if(wild)Practice(Skills.Dodge);continue;}
@@ -634,6 +651,8 @@ public sealed partial class Village : IJsonOnDeserialized {
      if(soft)hit=Math.Max(0,hit-World.Hero.Armor);
      HP=Math.Max(0,HP-hit);Add(a.Name+" наносит удар. "+(hit>0?"-"+hit+" здоровья.":"")+(soft?(hit>0?" ":"")+"Стёганка смягчила его.":""));
      if(HP==0){Die();break;}
+     // Тяжёлый укус: пропущен без защиты и оставил не больше 6 здоровья.
+     if(wild&&!soft&&HP<=6&&!World.Hero.Wound){World.Hero.Wound=true;Add("Тяжёлый укус! "+Hurt+" Поможет перевязь, I, или Яра.");}
      if(wild)Practice(Skills.Dodge);
     }else if(now%3!=0||a.Role=="guard"&&Thefts>=2)Walk(a,Player);
     continue;

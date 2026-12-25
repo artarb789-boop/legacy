@@ -190,6 +190,11 @@ class App {
    world=Village.New(new Build("miner","sawmill",Origins.QuickLearner,Origins.WeakBack){Nature="keen"});kit=world.World.Hero;foreach(var id in new[]{Skills.Melee,Skills.Dodge,Skills.Trading,Skills.Smithing,Skills.Woodcutting,Skills.Athletics})kit.Progress(id).Train(12,2);overlay="skills";Shot("Growth");
    overlay="";world.Player=world.Folks.First(n=>n.Role=="wolf").At+new P(-8,0);Shot("Threat");
    overlay="create";view.Creation=new(){Name="Мира"};view.Creation.Pick(1,3);view.Creation.Pick(2,2);view.Creation.Pick(3,2);Shot("CreateNature");
+   world=Village.New();kit=world.World.Hero;kit.Give(Items.Axe,1);kit.Give(Items.Cloth,1);kit.Give(Items.Bandage,2);world.Wield(Items.Axe);var beast=world.Folks.First(n=>n.Role=="wolf");beast.Hp=99;world.Player=beast.At+new P(-1,0);while(!kit.Wound)world.Wait();overlay="";Shot("Wound");
+   overlay="bag";view.OpenBag();view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,13);Shot("WoundBag");
+   var yara=world.Folks.First(n=>n.Role=="villager");world.Player=yara.At+new P(0,1);overlay="talk";view.OpenTalk(world,yara);Shot("WoundTalk");
+   overlay="craft";view.OpenCraft(world);view.CraftKey(world,38);Shot("CraftBandage");
+   kit.Progress(Skills.Mining).Train(5,2);foreach(var s in Skills.All)kit.Progress(s.Id).Train(3,2);overlay="skills";Shot("GrowthAll");overlay="help";Shot("Help");
    overlay="";return;
   }
   try{

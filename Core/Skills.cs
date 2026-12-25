@@ -39,7 +39,7 @@ public sealed class Progress {
 // Deed — дело, которое учит. Exp — опыт за него, Cap — до какого уровня оно учит, Perks — что даёт уровень практики.
 public sealed record SkillInfo(string Id,string Name,string Deed,int Exp,int Cap,params (int Level,string Text)[] Perks);
 public static class Skills {
- public const string Mining="mining",Smithing="smithing",Woodcutting="woodcutting",Carpentry="carpentry",Athletics="athletics",Melee="melee",Dodge="dodge",Trading="trading";
+ public const string Mining="mining",Smithing="smithing",Woodcutting="woodcutting",Carpentry="carpentry",Athletics="athletics",Melee="melee",Dodge="dodge",Trading="trading",Aid="aid";
  // Баланс для плейтеста. ID попадают в сохранения, менять их нельзя.
  public static readonly SkillInfo[] All=[
   new(Mining,"Горное дело","за руду",10,2),
@@ -49,6 +49,7 @@ public static class Skills {
   new(Athletics,"Атлетика","за полную ношу у реки",10,2,(1,"груз +1"),(2,"груз +2")),
   new(Melee,"Ближний бой","за побеждённого зверя",10,2,(1,"урон +1"),(2,"урон +2")),
   new(Dodge,"Уклонение","за пережитое нападение зверя",5,2,(1,"уклонение +10%"),(2,"уклонение +20%")),
-  new(Trading,"Торговля","новый товар от 5 монет",5,2,(1,"вещи от 8 монет: -1"),(2,"вещи от 8 монет: -2"))];
+  new(Trading,"Торговля","новый товар от 5 монет",5,2,(1,"вещи от 8 монет: -1"),(2,"вещи от 8 монет: -2")),
+  new(Aid,"Первая помощь","за перевязанную рану",10,2,(1,"перевязь лечит 3"),(2,"перевязь лечит 4"))];
  public static SkillInfo Info(string id)=>All.First(s=>s.Id==id);
 }

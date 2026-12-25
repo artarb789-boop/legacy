@@ -923,3 +923,43 @@ Check(Lvl(v,Skills.Trading)==1&&v.Price(Bran(v),true,Items.Axe,1)==13&&v.Price(Z
 foreach(var x in moods)x.World.Hero.Progress(Skills.Trading).Practice=2;
 Check(moods.All(x=>Market.All.Where(t=>t.Sells>0).All(b=>Market.All.Where(t=>t.Buys>0&&t.Id==b.Id&&t.Quality==b.Quality).All(t=>
  x.Price(x.Folks.First(n=>n.Role==b.Role),true,b.Id,b.Quality)>x.Price(x.Folks.First(n=>n.Role==t.Role),false,t.Id,t.Quality)))),"skilled trader has no endless profit");
+// Раны и помощь.
+Village Bitten(params string[] gear){
+ for(int t=0;;t+=7){
+  var x=Duel(Village.New(),99,t);foreach(var id in gear){x.World.Hero.Give(id,1);x.World.Hero.Fill(Items.Info(id).Slot,id);}
+  while(x.HP>6)x.Wait();
+  if(x.HP==6)return x;
+ }
+}
+v=Bitten();Check(v.World.Hero.Wound&&v.Journal.Any(l=>l.StartsWith("Тяжёлый укус!")&&l.Contains("урон -1")&&l.Contains("Яра"))&&!v.Healthy,"deep bite leaves a wound and says how to heal");
+int before29=v.HP;v.Folks.RemoveAll(n=>n.Role=="wolf");for(int i=0;i<30;i++)v.Wait();Check(v.HP==before29&&v.World.Hero.Wound,"wound does not drain health and does not vanish");
+v.World.Hero.Give(Items.Axe,1);v.World.Hero.Hand=Items.Axe;Check(v.Damage==2+Lvl(v,Skills.Melee)&&v.Scent==9&&Reload(v).World.Hero.Wound&&Json(Reload(v))==Json(v),"wound weakens blows, draws beasts and survives reload");
+v.World.Hero.Hand=null;Check(v.Damage==1,"bare hands never fall below one");
+// Зверь за 8 клеток спит, пока крови нет.
+foreach(bool blood in new[]{false,true}){
+ v=Village.New();var scent=v.Folks.First(n=>n.Role=="wolf");foreach(var n in v.Folks.Where(n=>n.Role=="wolf"&&n!=scent))n.Hp=0;
+ v.Player=scent.At+new P(-8,0);v.World.Hero.Wound=blood;P den=scent.At;for(int i=0;i<4;i++)v.Wait();
+ Check((scent.At!=den)==blood,"blood wakes the beast at eight steps: "+blood);
+}
+// Перевязь: здоровому не тратится, раненому один расход и один ход, учит только рана.
+v=Village.New();v.World.Hero.Give(Items.Bandage,2);Check(Free(v,()=>v.Treat())&&v.World.Hero.Count(Items.Bandage)==2,"healthy hero spends no bandage");
+v.HP=9;Check(v.Treat()&&v.HP==10&&v.World.Hero.Count(Items.Bandage)==1&&v.Turn==1&&Lvl(v,Skills.Aid)==0&&!v.World.Hero.Skills.ContainsKey(Skills.Aid),"scratches heal but teach nothing");
+v.HP=5;v.World.Hero.Wound=true;Check(v.Treat()&&v.HP==7&&!v.World.Hero.Wound&&Lvl(v,Skills.Aid)==1&&v.World.Hero.Care==3&&v.World.Hero.Count(Items.Bandage)==0,"real wound teaches first aid");
+v.HP=5;Check(Free(v,()=>v.Treat()),"no bandage, no treatment");v.World.Hero.Give(Items.Bandage,1);Check(v.Treat()&&v.HP==8,"skill heals more");
+v.HP=0;v.World.Hero.Give(Items.Bandage,1);Check(Free(v,()=>v.Treat()),"the dead are not healed");
+// Ткань и перевязь: покупка у Яры, шитьё не учит.
+Being Healer(Village x)=>x.Folks.First(n=>n.Name=="Яра");
+v=Village.New();v.World.Hero.Money=5;Meet(v,"villager");Check(v.Deal(Healer(v),true,Items.Cloth,0,1)&&v.World.Hero.Money==3,"cloth is bought from the healer");
+Meet(v,"villager");Check(v.Deal(Healer(v),true,Items.Bandage,0,1)&&v.World.Hero.Money==0&&Healer(v).Shop!.Count(Items.Bandage,0)==1,"bandage is bought from the healer");
+v.Player=spotA;Check(v.Craft("bandage")&&v.World.Hero.Count(Items.Bandage)==3&&v.World.Hero.Count(Items.Cloth)==0&&!v.World.Hero.Skills.ContainsKey(Skills.Aid)&&Free(v,()=>v.Craft("bandage")),"sewing gives two bandages and no skill");
+// Рана в бою на перевале, перевязь на месте. Без расходников помогает Яра.
+v=Out(Village.New());foreach(var n in v.Folks)n.Hp=n.Role=="wolf"?30:n.Hp;var ridge=v.Folks.First(n=>n.Role=="wolf");v.World.Hero.Give(Items.Bandage,1);
+v.Player=ridge.At+Village.Dir.First(d=>v.Passable(ridge.At+d));while(!v.World.Hero.Wound&&v.HP>0)v.Use(ridge.At);
+ridge.Hp=0;Check(!v.Town&&v.World.Hero.Wound&&v.Treat()&&!v.World.Hero.Wound&&v.HP>=6,"wound is dressed on the pass");
+v=Bitten();foreach(var n in v.Folks.Where(n=>n.Role=="wolf"))n.Hp=0;Meet(v,"villager");
+Check(Ask(v,Healer(v),"heal") is {Ready:true} help&&help.Text.Contains("рану")&&v.Say(Healer(v),"heal").spent&&v.Healthy&&v.HP==10,"healer closes the wound without supplies");
+Meet(v,"villager");Check(!Ask(v,Healer(v),"heal")!.Ready&&!v.Greet(Healer(v)).Contains("живого места")&&Quiet(v,Healer(v),"heal"),"healer sees that nothing hurts");
+v.HP=10;v.World.Hero.Wound=true;Meet(v,"villager");Check(Ask(v,Healer(v),"heal")!.Ready&&v.Use(Healer(v).At)&&!v.World.Hero.Wound,"wound is treated even at full health");
+// Стёганка спасает от раны, когда смягчает укус, а наследник приходит здоровым.
+v=Duel(Village.New(),99);v.World.Hero.Give(Items.Vest,1);v.World.Hero.Body=Items.Vest;v.HP=7;v.World.Hero.Struck=0;int bites=v.World.Hero.Struck;v.Wait();Check(v.HP==7&&!v.World.Hero.Wound&&v.World.Hero.Struck==bites+1,"softened bite leaves no wound");
+v=Bitten();v.Next();Check(v.HP==10&&!v.World.Hero.Wound&&v.World.Lives[0].Wound&&v.Healthy,"heir comes healthy");

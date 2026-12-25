@@ -17,10 +17,12 @@ public static class Market {
  public static readonly Tariff[] All=[
   new("smith",Items.Ore,0,3,0),new("smith",Items.Axe,0,0,10),new("smith",Items.Axe,1,0,14),new("smith",Items.Vest,0,5,9),
   new("sawyer",Items.Wood,0,2,0),new("sawyer",Items.Board,0,0,2),
-  new("sawyer",Items.Axe,0,6,9),new("sawyer",Items.Axe,1,9,13),new("sawyer",Items.Club,0,5,8),new("sawyer",Items.Pack,0,5,9)];
+  new("sawyer",Items.Axe,0,6,9),new("sawyer",Items.Axe,1,9,13),new("sawyer",Items.Club,0,5,8),new("sawyer",Items.Pack,0,5,9),
+  new("villager",Items.Cloth,0,0,2),new("villager",Items.Bandage,0,0,3)];
  public static Shop? Fresh(string role)=>role switch{
   "smith"=>new(){Money=20,Goods=[new(){Id=Items.Axe,Count=1},new(){Id=Items.Vest,Count=1}]},
-  "sawyer"=>new(){Money=16,Goods=[new(){Id=Items.Board,Count=6},new(){Id=Items.Pack,Count=1}]},_=>null};
+  "sawyer"=>new(){Money=16,Goods=[new(){Id=Items.Board,Count=6},new(){Id=Items.Pack,Count=1}]}
+  ,"villager"=>new(){Money=8,Goods=[new(){Id=Items.Cloth,Count=3},new(){Id=Items.Bandage,Count=2}]},_=>null};
 }
 public sealed partial class Village {
  // Запас появляется один раз: в новом мире или при первой загрузке старого сохранения.

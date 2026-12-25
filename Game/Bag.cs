@@ -22,6 +22,7 @@ partial class View {
    if(n>1)rows=[..rows,new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1))];
    string slot=s.Info.Slot,bound=v.Bound(id,q,n);bool held=slot!=""&&id==hero.Slot(slot);
    if(bound!="")rows=[..rows.Select((r,i)=>i==0?r with{Reason=bound}:r)];
+   if(id==Items.Bandage)rows=[new("Перевязать",$"1 ход, +{Math.Min(hero.Care,10-v.HP)} здоровья"+(hero.Wound?", рана закроется":""),v.Unhealed,x=>x.Treat()),..rows];
    if(slot==Items.InHand)rows=[held?new("Убрать из руки",Gain(v,slot,null),"",x=>x.Wield(null)):new("Взять в руку",Gain(v,slot,id),"",x=>x.Wield(id)),..rows];
    else if(slot!=""&&!held)rows=[new("Надеть",Gain(v,slot,id),"",x=>x.Wear(id)),..rows];
    else if(slot!=""){
@@ -131,6 +132,8 @@ partial class View {
     case Items.Axe:for(int i=0;i<18;i++)B(1+i,19-i,5,5,0x1b120c);for(int i=0;i<18;i++)B(2+i,20-i,3,3,0x9a6538);B(10,-2,12,12,0x14181a);B(11,-1,10,10,0xa9b7bc);B(11,-1,3,10,0xe6f0f1);break;
     case Items.Vest:B(2,3,18,18,0x14181a);B(0,5,22,7,0x14181a);B(3,4,16,16,0x8a4f3a);B(1,6,20,5,0x8a4f3a);B(8,4,6,4,0x3a2018);for(int i=0;i<3;i++)B(4+i*6,9,1,10,0xc98a5e);B(3,13,16,1,0xc98a5e);break;
     case Items.Pack:B(3,1,15,20,0x1b120c);B(4,2,13,18,0x7d6a3e);B(4,2,13,7,0xa48c55);B(9,8,3,4,Gold);B(5,14,11,5,0x5f5030);break;
+    case Items.Cloth:B(1,7,20,13,0x2b2a26);B(2,8,18,11,0xc9bfa2);B(2,12,18,2,0x9d947a);B(14,8,2,11,0xe6dec6);break;
+    case Items.Bandage:B(2,7,18,13,0x2b2a26);B(3,8,16,11,0xe6dec6);B(9,9,4,9,0xb8503c);B(6,12,10,3,0xb8503c);break;
     case Items.Coin:B(2,12,15,8,0x3f2f0d);B(3,13,13,6,Gold);B(6,7,13,8,0x3f2f0d);B(7,8,11,6,0xf3cb74);B(10,9,4,2,0xfff3c8);break;
     default:B(1,5,19,15,0x1b120c);B(2,6,17,13,0xa98a5e);break;
    }
