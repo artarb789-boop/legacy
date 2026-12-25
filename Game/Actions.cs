@@ -23,6 +23,7 @@ partial class View {
    if(a.Role=="smith"&&v.Ore>0&&v.Sword==Village.Table)label="Отдать 1 руду за меч";
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
    if(a.Role=="old"&&v.TakenBy==a.Old)label="Поговорить и получить меч";
+   if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";
   }else if(v.Graves.Contains(q))label="";
   else switch(v.TileAt(q)){
    case 'T': if(Village.Edge(q))why="Деревья на границе рубить нельзя.";
@@ -44,6 +45,7 @@ partial class View {
    if(q==Village.Altar&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
    else if(v.At(q) is Being n)detail+=" · здоровье "+n.Hp;
    else if(v.Graves.Contains(q))detail="В камне вырезана метка прежнего героя.";
+   if(q.Dist(v.Player)<=1&&v.At(q)==null&&v.Sight(q) is string sight)detail=sight;
    v.Add(detail);return false;
   }
   var (label,why)=Option(v,q);

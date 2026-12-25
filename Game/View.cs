@@ -78,6 +78,7 @@ partial class View {
   if(v.Sword is P sw)Mark(sw,"Заря");
   if(v.Heart is P he)Mark(he,"Сердце",Green);
   Mark(Village.Mine,"Руда");Mark(Village.Altar,"Колокол",Green);
+  Mark(Village.Saw,"Лесопилка");Mark(Village.Sign,"Указатель");Mark(Village.Gate,"Южные ворота");
   foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
   R(0,0,W,64,Ink);R(960,0,320,H,Ink);R(0,704,960,96,Ink);
   R(0,62,W,2,Edge);R(960,64,2,736,Edge);
@@ -138,14 +139,19 @@ partial class View {
   if(kind=="map"){
    for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
     var q=new P(x,y);
-    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,_=>0x506349};
+    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,_=>0x506349};
     if(q==v.Sword||q==Village.Mine)c=Gold;
     if(q==Village.Altar||q==v.Heart)c=0x45ffee;
+    if(q==Village.Saw||v.TileAt(q)=='G')c=Green;
     if(v.At(q)?.Role=="old")c=0xff81fc;
-    R(280+x*12,185+y*12,12,12,c);
+    R(284+x*9,166+y*9,9,9,c);
    }
-   Frame(276+v.Player.X*12,181+v.Player.Y*12,20,20,0xffffff);
-   Text(280,618,"Белый — ты   ·   Золото — руда и меч   ·   Бирюза — сердце и колокол",16);
+   Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
+   int ym=166;
+   void Note(string head,string text,int color){Text(766,ym,head,16,color);ym=Wrap(766,ym+21,text,250,16,Muted)+8;}
+   Note("Белая рамка","ты",Paper);Note("Золото","руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
+   Note("Зелёный","лесопилка и южные ворота",Green);Note("Розовый","прежний герой",0xff81fc);
+   Note("Север","кузница",Paper);Note("Восток","руины за рекой",Paper);Note("Юг","слобода и жилой ряд",Paper);
   }else if(kind=="skills")Growth(v.World.Hero);
   else if(kind=="create"){Create();return;}
   else{

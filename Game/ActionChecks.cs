@@ -18,6 +18,11 @@ static class ActionChecks {
   v=Village.New();v.Player=new(15,14);u.OpenActions(Village.Table,400,300);u.Cycle();
   Check(!u.Choose(v)&&v.Sword==Village.Table&&!v.Wanted&&v.Turn==0);
   u.OpenActions(Village.Table,400,300);Check(u.Choose(v)&&v.Armed&&v.Wanted&&v.Turn==1);
+  // Слобода: указатель читается без хода, мастер учит один раз.
+  v=Village.New();v.Player=Village.Sign+new P(0,1);u.OpenActions(Village.Sign,400,300);Check(!u.Choose(v)&&v.Turn==0);
+  u.Cycle();Check(!u.Choose(v)&&v.Turn==0&&v.Journal[^1].StartsWith("Указатель:")&&u.Focus==null);
+  var master=v.Folks.First(n=>n.Role=="sawyer");v.Player=master.At+new P(1,0);u.OpenActions(master.At,400,300);
+  Check(u.Choose(v)&&v.Turn==1&&v.Taught(master)&&v.World.Hero.Progress(Skills.Carpentry).Theory==1);
   Console.WriteLine("PASS actions");
  }
 }

@@ -403,3 +403,49 @@ foreach(var job in Origins.Professions)foreach(var past in Origins.Backgrounds)f
  if(!done||!Trek(v,p=>p==east))throw new Exception($"no bridge: {job.Id} {past.Id} {string.Join("+",set)}");
 }
 Check(true,"all sixty origins cross the river");
+// Южная слобода.
+HashSet<P> Reach(Func<P,bool> open){
+ var seen=new HashSet<P>{Village.Spawn};var todo=new Queue<P>(seen);
+ while(todo.TryDequeue(out var p))foreach(var q in Village.Dir.Select(k=>p+k))if(open(q)&&seen.Add(q))todo.Enqueue(q);
+ return seen;
+}
+bool By(HashSet<P> seen,P p)=>Village.Dir.Any(k=>seen.Contains(p+k));
+Being Master(Village x)=>x.Folks.Single(n=>n.Role=="sawyer");
+bool Lesson(Village x){var m=Master(x);Beside(x,m);return x.Use(m.At);}
+Progress Craft(Village x)=>x.World.Hero.Progress(Skills.Carpentry);
+var walk=Reach(Village.Open);var bank=Reach(p=>Village.Open(p)&&Village.Tile(p)!='+');
+P roomA=new(21,38),roomB=new(21,42);
+Check(By(walk,Village.New().Folks.Last().At)&&walk.Contains(roomA)&&walk.Contains(roomB)&&By(walk,Village.Gate)&&By(walk,Village.Saw)&&By(walk,Village.Sign),"start reaches master, both homes and gate");
+Check(bank.Any(p=>p.Y>40)&&bank.All(p=>p.X<Village.River(p.Y)),"south gives no free river crossing");
+Check(Enumerable.Range(0,Village.W).All(x=>Village.Edge(new(x,Village.H-1))&&!Village.Open(new(x,Village.H-1)))&&!Village.Open(Village.Gate)&&!Village.Edge(new(20,34)),"border moved south and gate is shut");
+v=Village.New();foreach(var n in v.Folks)if(n.Role=="wolf")n.Hp=0;
+Check(Trek(v,p=>p.Dist(Master(v).At)==1)&&v.HP==10&&!v.World.Hero.Axe&&v.Planks.Count==0,"walk to master without tools");
+string load=v.World.Hero.Load+" "+v.HP+" "+v.Ore;still=v.Turn;
+Check(v.Use(Master(v).At)&&v.Turn==still+1&&Craft(v) is {Theory:1,Practice:0,Exp:0,Study:0}&&load==v.World.Hero.Load+" "+v.HP+" "+v.Ore,"lesson gives one level of theory only");
+v=Reload(Reload(v));string taught=Grown(v);
+Check(Lesson(v)&&Grown(v)==taught&&v.Journal[^1].Contains("топор"),"second talk after reload gives a hint");
+v.World.Hero.Axe=true;Lesson(v);Check(Grown(v)==taught&&v.Journal[^1].Contains("Настил"),"hint follows progress");
+Check(Trek(v,p=>p==roomA)&&Trek(v,p=>p==roomB)&&Trek(v,p=>p.Dist(Village.Gate)==1)&&Refused(v,Village.Gate)&&Trek(v,p=>p==Village.Spawn),"homes, gate and way back");
+v.Player=Village.Sign+new P(0,1);Check(v.Nearby()==Village.Sign&&Refused(v,Village.Sign),"sign is free to read");
+v.Player=Village.Saw+new P(-1,0);v.Folks[^1].At=new(10,40);Check(v.Nearby()==Village.Saw&&Refused(v,Village.Saw),"saw table is free to inspect");
+for(int i=0;i<8;i++)v.Next();
+Check(v.World.Hero.Name=="Ивар 2"&&Lesson(v)&&Craft(v).Theory==1&&Master(v).Memories.Count==2,"namesake learns on own account");
+v=Village.New(new("carpenter","sawmill"));Lesson(v);Check(Craft(v) is {Theory:3,Practice:1},"lesson adds to origin");
+v=Village.New();Craft(v).Theory=2;Craft(v).Study=7;Lesson(v);Check(Craft(v) is {Theory:3,Study:7},"lesson keeps unfinished study");
+v=Village.New();Craft(v).Theory=Progress.Max;Lesson(v);Lesson(v);Check(Craft(v).Theory==Progress.Max,"lesson respects theory cap");
+// Старое сохранение: те же координаты, один мастер, повторная загрузка ничего не добавляет.
+v=AtRiver(2);v.Use(wet[0]);v.Next();v.Stumps.UnionWith([trees[0],new(16,28)]);v.Graves.Add(new(16,30));v.Sword=new(15,33);v.Player=new(16,33);
+v.Folks[0].Remember("theft",0,3);
+var prior=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();prior.Remove("Version");
+var folk=prior["Folks"]!.AsArray();folk.Remove(folk.First(n=>(string?)n!["Role"]=="sawyer"));
+var moved=FromJson(prior.ToJsonString());var twice=Reload(moved);
+Check(Json(moved)==Json(twice)&&moved.Folks.Count==v.Folks.Count&&Master(moved).At==new P(10,40),"old save gets one master once");
+var after=System.Text.Json.Nodes.JsonNode.Parse(Json(moved))!.AsObject();after.Remove("Version");
+folk=after["Folks"]!.AsArray();folk.Remove(folk.First(n=>(string?)n!["Role"]=="sawyer"));
+Check(after.ToJsonString()==prior.ToJsonString(),"old save keeps everything else");
+Check(moved.TileAt(new(16,28))=='s'&&moved.Passable(new(16,28))&&moved.Step(new(0,1))&&moved.Player==new P(16,34),"old stump stays on road, old border opens");
+// Житель и погоня проходят через прежнюю границу.
+v=Village.New();v.Thefts=1;v.Wanted=true;v.Folks[1].At=new(16,31);v.Player=new(16,37);v.Turn=0;v.Wait();v.Wait();v.Wait();v.Wait();
+Check(v.Folks[1].At.Y>=34,"guard walks across old border");
+v=Village.New();for(int i=0;i<300;i++){v.Wait();var m=Master(v);if(!Village.Open(m.At)||m.At.X>12||m.At.Y<37)throw new Exception("master left yard "+m.At);}
+Check(v.HP==10,"master keeps to his yard");

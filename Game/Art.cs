@@ -24,7 +24,7 @@ partial class View {
  int N(int n)=>Village.Noise(p.X,p.Y,salt++)%n;
  void D(int u,int v,int w,int h,int c){
  for(int j=Math.Max(v,0);j<Math.Min(40,v+h);j++)for(int i=Math.Max(u,0);i<Math.Min(40,u+w);i++)b[j*40+i]=c;}
- bool wood=Village.House(p);
+ bool wood=Village.Floor(p);
  int texture=Texture(p,t);
  if(texture>=0)PaintTile(texture,b);
  else if((wood&&t!='#')||t=='+'){
@@ -82,11 +82,23 @@ partial class View {
  R(x+11,y+24,19,9,0x2c2a1c);R(x+12,y+17,16,14,0x5b3a26);R(x+10,y+27,4,4,0x5b3a26);R(x+27,y+28,4,3,0x5b3a26);
  R(x+13,y+15,14,7,0xc99a5c);R(x+15,y+17,10,3,0x9a6b3c);R(x+18,y+18,4,1,0xe2bd80);
  }
+ // Предметы слободы из Tiles/objects.png.
+ int item=t switch{'W'=>0,'L'=>1,'x'=>2,'S'=>4,'l'=>5,'w'=>6,'k'=>8,'b'=>10,'t'=>11,_=>-1};
+ if(item>=0)ObjectTile(x,y,item);
+ if(t=='h')Stamp(x,y,8);
+ if(t=='G'){
+ bool left=q.X<Village.Gate.X;
+ R(x,y-14,40,54,0x2e2019);
+ for(int i=0;i<5;i++){int c=Mix(0x7a4c2c,0xa87442,Village.Noise(q.X,i)%200);R(x+i*8+1,y-12,7,50,c);R(x+i*8+1,y-12,1,50,0xc08a52);}
+ foreach(int j in new[]{-6,24}){R(x,y+j,40,5,0x3b4247);R(x,y+j,40,1,0x7d8a90);}
+ R(left?x:x+35,y-20,5,60,0x4a2f20);R(left?x+34:x+3,y+10,3,8,Gold);
+ }
  int a=t switch{'T'=>n%3==0?5:6,'O' or 'o'=>7,'F'=>8,'B'=>9,'='=>10,'A'=>11,'f'=>12,'c'=>13,' ' when n%17==0=>14,_=>-1};
  if(a>=0)Stamp(x,y,a,t=='o');
  }
  void Sprite(int x,int y,string role,int tick){
  if(role=="me")Frame(x,y,40,40,Gold);
+ if(role=="sawyer"){ObjectTile(x,y,3);return;}
  Stamp(x,y,role switch{"smith"=>1,"guard"=>2,"wolf"=>4,"villager" or "guide"=>3,_=>0},role=="old");
  }
 }
