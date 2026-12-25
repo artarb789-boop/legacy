@@ -67,13 +67,16 @@ class App {
    case 68:case 39:view.Creation.Move(1,0);break;
   }
  }
+ // Пункт меню тратит ход либо открывает окно.
+ static void Pick(){if(view.Choose(world))Save();if(view.Request!=""){overlay=view.Request;view.Request="";}}
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";}
  static void Key(int k){
   if(view.Focus!=null){
-   if(k==27)view.Focus=null;else if(k==38||k==40)view.Cycle(k==38?-1:1);else if(k==13&&view.Choose(world))Save();return;
+   if(k==27)view.Focus=null;else if(k==38||k==40)view.Cycle(k==38?-1:1);else if(k==13)Pick();return;
   }
   if(overlay=="create"){CreateKey(k);return;}
   if(overlay=="bag"&&world.HP>0){Bag(view.BagKey(world,k));return;}
+  if(overlay=="craft"&&world.HP>0){Bag(view.CraftKey(world,k));return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
   if(k==113&&overlay=="menu"){overlay="reset";return;}
@@ -95,6 +98,7 @@ class App {
    case 71:world.Drop();break;
    case 77:overlay="map";break;
    case 73:overlay="bag";view.OpenBag();break;
+   case 67:overlay="craft";view.OpenCraft(world);break;
    case 75:overlay="skills";break;
    case 76:overlay="life";break;
   }
@@ -119,8 +123,8 @@ class App {
       if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
       return 0;
      }
-     if(overlay=="bag"&&world.HP>0){
-      hover=null;if(m!=512)Bag(view.BagClick(world,mx,my,m==516));return 0;
+     if(overlay is "bag" or "craft"&&world.HP>0){
+      hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
      }
      if(m==516){
       if(view.Focus!=null)view.Focus=null;
@@ -129,7 +133,7 @@ class App {
      }
      if(view.Focus!=null){
       view.Point(mx,my);
-      if(m==513){if(view.ActionAt(mx,my)<0)view.Focus=null;else if(view.Choose(world))Save();}
+      if(m==513){if(view.ActionAt(mx,my)<0)view.Focus=null;else Pick();}
       return 0;
      }
      hover=view.Pick(mx,my);
@@ -161,7 +165,10 @@ class App {
    world.Player=Village.Gate+new P(0,-1);if(!world.Use(Village.Gate))throw new Exception("gate");world.Player=new(16,7);Shot("Pass");overlay="map";Shot("PassMap");overlay="";world.Player=new(24,14);Shot("Creek");world.Player=new(23,29);Shot("Adit");
    overlay="bag";world=Village.New();view.OpenBag();Shot("BagEmpty");
    world.Sword=null;world.World.Hero.Axe=true;world.Ore=2;world.World.Hero.Wood=1;world.Player=new(16,25);world.PutDown(Items.Ore,0,1);world.World.Hero.Wood=4;world.PutDown(Items.Wood,0,2);world.Player=new(16,24);world.World.Hero.Give(Items.Axe,1);world.PutDown(Items.Axe,0,1);view.BagKey(world,13);Shot("Bag");
-   overlay="";world.Player=new(16,23);view.OpenActions(new(16,24),480,360,world);Shot("Loot");view.Focus=null;return;
+   overlay="";world.Player=new(16,23);view.OpenActions(new(16,24),480,360,world);Shot("Loot");view.Focus=null;
+   overlay="craft";world=Village.New();world.Player=new(12,11);world.Ore=1;view.OpenCraft(world);Shot("CraftAxe");
+   world=Village.New(new("carpenter"));world.Player=new(9,38);view.OpenCraft(world,'W');world.World.Hero.Wood=1;Shot("CraftFar");
+   overlay="";return;
   }
   try{
    Directory.CreateDirectory(folder);

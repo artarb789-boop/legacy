@@ -13,13 +13,16 @@ partial class View {
  static Entry Lore()=>new("Память мира","","Герой, судьба меча и сердца, доверие деревни.",[new("Открыть","","",_=>false)]);
  static List<Entry> Carried(Village v){
   var hero=v.World.Hero;var list=new List<Entry>();
-  if(v.Armed)list.Add(new("Клинок «Заря»","","Урон 4. Последний владелец: "+v.Origin+".",[new("Положить на землю","1 ход",v.Player==v.Relic?"Здесь лежит сердце.":"",x=>{int turn=x.Turn;x.Drop();return x.Turn!=turn;})]));
+  Row hold=new("Взять в руку","1 ход","",x=>x.Wield(null));
+  if(v.Armed)list.Add(new("Клинок «Заря»",v.Clubbed?"":"в руке","Урон 4. Последний владелец: "+v.Origin+".",[..v.Clubbed?new[]{hold}:[],new("Положить на землю","1 ход",v.Player==v.Relic?"Здесь лежит сердце.":"",x=>{int turn=x.Turn;x.Drop();return x.Turn!=turn;})]));
   if(v.Carry)list.Add(new("Сердце шагохода","","Его место в колоколе Соль-Дола. Из рук его не выпускают.",[]));
   foreach(var s in hero.Items.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality)){
    var (id,q,n)=(s.Id,s.Quality,s.Count);
    Row[] rows=[new(n>1?"Положить все "+n:"Положить на землю","1 ход","",x=>x.PutDown(id,q,n))];
    if(n>1)rows=[..rows,new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1))];
-   list.Add(new(s.Info.Name,"×"+n,s.Info.Text+Weight(s.Info),rows));
+   bool held=id==hero.Hand;
+   if(id==Items.Club)rows=[held?new("Убрать из руки","1 ход","",x=>x.Wield(null)):new("Взять в руку","1 ход","",x=>x.Wield(Items.Club)),..rows];
+   list.Add(new(s.Title,"×"+n+(held?" в руке":""),Items.About(id,q)+Weight(s.Info),rows));
   }
   list.Add(Lore());return list;
  }
@@ -30,7 +33,7 @@ partial class View {
   for(int i=0;i<cells.Length;i++){
    P p=cells[i];
    if(p==v.Blade||p==v.Relic)list.Add(new(p==v.Blade?"Клинок «Заря»":"Сердце шагохода",Sides[i],v.Describe(p),[new(v.Verb(p),"1 ход","",x=>x.Use(p))]));
-   foreach(var s in v.Piles(p))list.Add(new(s.Info.Name+" ×"+s.Count,Sides[i],s.Info.Text+Weight(s.Info),Lift(v,s)));
+   foreach(var s in v.Piles(p))list.Add(new(s.Title+" ×"+s.Count,Sides[i],Items.About(s.Id,s.Quality)+Weight(s.Info),Lift(v,s)));
   }
   return list;
  }
@@ -113,6 +116,8 @@ partial class View {
    switch(list[n].Id){
     case Items.Wood:for(int i=0;i<3;i++){int b=i==2?0:8,a=i==2?3:i*3;B(a-1,b+i%2*7,21,8,0x1b120c);B(a,b+1+i%2*7,17,6,0x8f5e37);B(a+2,b+2+i%2*7,12,1,0xb98350);B(a+16,b+1+i%2*7,4,6,0xe0b980);}break;
     case Items.Ore:B(0,8,21,13,0x14181a);B(4,3,13,8,0x14181a);B(1,9,19,11,0x59636a);B(5,4,11,7,0x7b868c);B(3,11,5,4,0xd08442);B(11,7,4,3,0xe09a55);B(13,14,5,4,0xc06f35);break;
+    case Items.Board:for(int i=0;i<3;i++){B(i*2-1,14-i*6,21,6,0x1b120c);B(i*2,15-i*6,19,4,0xc4925a);B(i*2+2,16-i*6,13,1,0x94683c);}break;
+    case Items.Club:for(int i=0;i<18;i++){int t=i<7?3:i<12?5:7;B(1+i-t/2,19-i-t/2,t+2,t+2,0x1b120c);}for(int i=0;i<18;i++){int t=i<7?2:i<12?4:6;B(2+i-t/2,20-i-t/2,t,t,i%5==4?0x7a4d2a:0x9a6538);}break;
     case Items.Axe:for(int i=0;i<18;i++)B(1+i,19-i,5,5,0x1b120c);for(int i=0;i<18;i++)B(2+i,20-i,3,3,0x9a6538);B(10,-2,12,12,0x14181a);B(11,-1,10,10,0xa9b7bc);B(11,-1,3,10,0xe6f0f1);break;
     case Items.Coin:B(2,12,15,8,0x3f2f0d);B(3,13,13,6,Gold);B(6,7,13,8,0x3f2f0d);B(7,8,11,6,0xf3cb74);B(10,9,4,2,0xfff3c8);break;
     default:B(1,5,19,15,0x1b120c);B(2,6,17,13,0xa98a5e);break;

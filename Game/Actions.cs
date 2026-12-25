@@ -31,8 +31,8 @@ partial class View {
     else if(!h.Axe)why="Нужен топор. Его куют у горна.";
     else if(v.Take==0)why="Для древесины нет места.";
     else label="Срубить   +"+v.Take+" древесины";break;
-   case 'F':label="Сковать топор за 1 руду";if(h.Axe)why="У тебя уже есть топор.";else if(v.Ore<1)why="Нужна руда из западной жилы.";break;
-   case '~':if(h.Wood<1)why="Нужна 1 древесина.";break;
+   case 'F':label="Сковать топор за 1 руду";if(h.Axe)why="Топор уже есть. Ещё один — через «Изготовить».";else if(v.Ore<1)why="Нужна руда из западной жилы.";break;
+   case '~':if(h.Wood+h.Count(Items.Board)<1)why="Нужна 1 доска или древесина.";break;
    case 'G':case 'U':if(v.Wanted)why="Стража не выпустит. Верни меч.";break;
    case 'j':if(v.Read)label="";break;
    default:label="";break;
@@ -41,10 +41,12 @@ partial class View {
   return (label,why);
  }
  // Действие клетки, вещи на ней и осмотр. Осмотр всегда последний.
- static List<Row> Menu(Village v,P q){
+ List<Row> Menu(Village v,P q){
   var (label,why)=Option(v,q);var list=new List<Row>();
-  var loot=v.Piles(q).Take(4).SelectMany(s=>Lift(v,s).Select(a=>a with{Title=a.Title+" · "+s.Info.Name.ToLower()})).Take(6).ToList();
-  if(label!=""||loot.Count==0)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  var loot=v.Piles(q).Take(4).SelectMany(s=>Lift(v,s).Select(a=>a with{Title=a.Title+" · "+s.Title.ToLower()})).Take(6).ToList();
+  char station=v.TileAt(q) is 'F' or 'W'&&v.At(q)==null?v.TileAt(q):'\0';
+  if(label!=""||loot.Count==0&&station=='\0')list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  if(station!='\0')list.Add(new("Изготовить","0 ходов","",x=>{OpenCraft(x,station);Request="craft";return false;}));
   list.AddRange(loot);
   list.Add(new("Осмотреть","0 ходов","",x=>{Inspect(x,q);return false;}));return list;
  }
@@ -52,7 +54,7 @@ partial class View {
   var detail=v.Describe(q);
   if(v.Spot(q,Village.Altar)&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
   else if(v.At(q) is Being n)detail+=" · здоровье "+n.Hp;
-  else if(v.Piles(q).Any())detail=(v.Graves.Contains(q)?"У могилы: ":"На земле: ")+string.Join(", ",v.Piles(q).Select(s=>s.Info.Name.ToLower()+" ×"+s.Count))+".";
+  else if(v.Piles(q).Any())detail=(v.Graves.Contains(q)?"У могилы: ":"На земле: ")+string.Join(", ",v.Piles(q).Select(s=>s.Title.ToLower()+" ×"+s.Count))+".";
   else if(v.Graves.Contains(q))detail="В камне вырезана метка прежнего героя.";
   if(q.Dist(v.Player)<=1&&v.At(q)==null&&v.Sight(q) is string sight)detail=sight;
   v.Add(detail);
