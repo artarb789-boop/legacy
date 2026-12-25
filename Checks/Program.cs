@@ -710,7 +710,7 @@ Check(v.Wield(Items.Club)&&v.Damage==2&&v.Weapon=="Дубинка"&&Free(v,()=>v
 v.Legal=true;v.Player=new(15,14);
 Check(v.Use(Village.Table)&&v.Armed&&v.Damage==4&&Blades(v)==1,"taken blade goes to the hand");
 Check(v.Wield(Items.Club)&&v.Damage==2&&v.Armed&&Blades(v)==1&&Reload(v).Damage==2&&v.Wield(null)&&v.Damage==4&&Blades(v)==1,"swapping weapons keeps the only blade");
-v.Wield(Items.Club);v.Player=spotA;Check(v.PutDown(Items.Club,0,1)&&v.Damage==4&&v.PickUp(spotA,Items.Club,0,1)&&v.Damage==4&&Free(v,()=>v.Wield(Items.Axe)),"club put down frees the hand");
+v.Wield(Items.Club);v.Player=spotA;Check(v.PutDown(Items.Club,0,1)&&v.Damage==4&&v.PickUp(spotA,Items.Club,0,1)&&v.Damage==4&&Free(v,()=>v.Wield(Items.Ore)),"club put down frees the hand");
 v.Wield(Items.Club);v.Next();Check(v.Damage==1&&v.World.Hero.Hand==null&&Blades(v)==1&&!v.Armed,"heir starts with bare hands, blade stays with the former hero");
 v=Smithed();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);var prey=v.Folks.First(n=>n.Role=="wolf");prey.Hp=8;prey.At=spotB;v.Player=spotA;v.Use(spotB);
 Check(prey.Hp==6,"club takes two from a wolf");
@@ -829,3 +829,43 @@ v=Village.New();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);saws=Meet(v,
 v.World.Hero.Money=100;Meet(v,"sawyer");v.Deal(saws,true,Items.Board,0,6);v=Reload(Reload(v));Check(Zhdan(v).Shop!.Count(Items.Board,0)==0&&Json(Reload(v))==Json(v),"empty shelf stays empty after reload");
 var closedShop=System.Text.Json.Nodes.JsonNode.Parse(Before(Village.New()))!.AsObject();foreach(var n in closedShop["Folks"]!.AsArray())n!.AsObject().Remove("Shop");
 v=FromJson(closedShop.ToJsonString());Check(Bran(v).Shop is {Money:20}&&Zhdan(v).Shop!.Count(Items.Board,0)==6,"old world opens its shops once");
+
+// Снаряжение: три слота, одна и та же вещь в сумке и на герое.
+Village Geared(int wood=0){var x=Village.New();x.Player=spotA;x.World.Hero.Give(Items.Vest,1);x.World.Hero.Give(Items.Pack,1);x.World.Hero.Axe=true;x.World.Hero.Wood=wood;return x;}
+v=Geared();var gear=v.World.Hero;
+Check(gear.Used==4&&v.Compare(Items.OnBack,Items.Pack)=="мест 3 → 5"&&v.Compare(Items.OnBody,Items.Vest)=="защита 0 → 1"&&v.Compare(Items.InHand,Items.Axe)=="урон 1 → 3"&&v.Turn==0&&gear.Back==null,"gear is compared before it is worn");
+Check(v.Wear(Items.Pack)&&v.Room==5&&gear.Used==2&&v.Wear(Items.Vest)&&gear.Armor==1&&gear.Used==0&&v.Wield(Items.Axe)&&v.Damage==3&&v.Weapon=="Топор"&&v.Turn==3,"three slots change the numbers");
+Check(Free(v,()=>v.Wear(Items.Pack))&&Free(v,()=>v.Wear(Items.Axe))&&Free(v,()=>v.Wield(Items.Vest))&&Bits(v,Items.Pack)==1&&Bits(v,Items.Vest)==1&&Bits(v,Items.Axe)==1,"worn twice or in a wrong slot is refused");
+Near(v,trees[0]);Check(v.Use(trees[0])&&v.World.Hero.Wood==1,"axe in hand still cuts trees");
+var dressed=Reload(v);Check(Json(dressed)==Json(v)&&dressed.Room==5&&dressed.World.Hero is {Armor:1,Hand:Items.Axe},"gear survives reload");
+// Полную сумку без мешка не унести: сначала разгрузка, либо лишнее сразу под ноги.
+v=Geared();v.Wear(Items.Pack);v.Wear(Items.Vest);v.Player=spotA;v.World.Hero.Wood=5;
+Check(v.World.Hero.Used==10&&Free(v,()=>v.Doff(Items.OnBack))&&Free(v,()=>v.PutDown(Items.Pack,0,1))&&v.Bound(Items.Pack,0,1).Contains("Разгрузись"),"full bag holds the pack on the back");
+Check(v.Excess(Items.OnBack).Single() is {Id:Items.Wood,Count:3}&&v.World.Hero.Wood==5&&v.Doff(Items.OnBack,true)&&v.World.Hero is {Wood:2,Back:null}&&v.World.Hero.Used==6&&Total(v,Items.Wood)==5&&Total(v,Items.Pack)==1&&v.Piles(spotA).Single().Count==3,"excess goes to the ground, nothing is lost");
+v=Geared(5);v.World.Hero.Back=Items.Pack;v.World.Hero.Body=Items.Vest;Meet(v,"sawyer");
+Check(Free(v,()=>v.Deal(Zhdan(v),false,Items.Pack,0,1))&&v.Deal(Zhdan(v),false,Items.Wood,0,2)&&v.World.Hero.Money==4,"loaded pack is not sold");
+Meet(v,"sawyer");Check(v.Deal(Zhdan(v),false,Items.Pack,0,1)&&v.World.Hero is {Back:null,Money:9}&&v.Room==3&&Zhdan(v).Shop!.Count(Items.Pack,0)==2,"empty pack is sold off the back");
+// Два комплекта одного героя: защита в бою против груза.
+(int hp,int load) Trip(bool vest){
+ var x=Geared();x.World.Hero.Lose(vest?Items.Pack:Items.Vest,1,0);x.Wear(vest?Items.Vest:Items.Pack);x.Wield(Items.Axe);
+ foreach(var n in x.Folks.Where(n=>n.Role=="wolf").Skip(1))n.Hp=0;
+ var w=x.Folks.First(n=>n.Role=="wolf");w.Hp=12;x.Player=w.At+Village.Dir.First(d=>x.Passable(w.At+d));
+ while(w.Hp>0)x.Use(w.At);
+ return (x.HP,x.World.Hero.Load*2-x.World.Hero.Used);
+}
+var armed2=Trip(true);var laden=Trip(false);
+Check(armed2.hp>laden.hp&&laden.load>armed2.load,$"vest saves blood {armed2.hp}>{laden.hp}, pack carries more {laden.load}>{armed2.load}");
+// Покупка у разных торговцев из честного заработка: вещь в мире одна.
+v=Village.New();v.World.Hero.Money=18;Meet(v,"smith");Check(v.Deal(Bran(v),true,Items.Vest,0,1)&&Free(v,()=>v.Deal(Bran(v),true,Items.Vest,0,1))&&v.Wear(Items.Vest),"vest is bought from the smith");
+Meet(v,"sawyer");Check(v.Deal(Zhdan(v),true,Items.Pack,0,1)&&v.Wear(Items.Pack)&&v.World.Hero.Money==0,"pack is bought from the sawyer");
+// Гибель и смена жизни: снаряжение остаётся одно и достаётся следующему.
+var perished=Reload(v);perished.Wanted=true;perished.HP=1;perished.World.Hero.Struck=1;var hound=perished.Folks.First(n=>n.Role=="guard");hound.At=perished.Player+Village.Dir.First(d=>perished.Passable(perished.Player+d)&&perished.At(perished.Player+d)==null);perished.Wait();
+Check(perished.HP==0&&perished.World.Hero is {Body:null,Back:null,Items.Count:0}&&Total(perished,Items.Vest)==1&&Total(perished,Items.Pack)==1,"the fallen leave their gear on the ground");
+v.Next();Check(v.World.Hero is {Body:null,Back:null}&&v.Room==3&&v.World.Lives[0].Body==Items.Vest&&Total(v,Items.Vest)==1&&Total(v,Items.Pack)==1,"former hero keeps the gear, heir starts plain");
+// «Заря» и другое оружие в руке: загрузка и возврат меча.
+v=Thief();v.World.Hero.Axe=true;v.Wield(Items.Axe);v=Reload(v);Check(v.Armed&&v.Damage==3&&Blades(v)==1&&v.Wield(null)&&v.Damage==4&&v.Weapon=="Заря","blade waits while the axe is in hand");
+v.Wield(Items.Axe);v=Reload(v);Meet(v,"guard");Check(v.Say(v.Folks.First(n=>n.Role=="guard"),"return").spent&&!v.Armed&&v.Damage==3&&Blades(v)==1&&!v.Wanted,"blade is returned even with the axe in hand");
+// Лавка версии 0.6 получает снаряжение один раз.
+v=Village.New();foreach(var n in v.Folks.Where(n=>n.Shop!=null)){n.Shop!.Goods.RemoveAll(s=>s.Id is Items.Vest or Items.Pack);n.Shop.Money=7;}
+var stall=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();stall["Version"]=4;v=FromJson(stall.ToJsonString());
+Check(v.Upgraded&&Bran(v).Shop is {Money:7}&&Bran(v).Shop!.Count(Items.Vest,0)==1&&Zhdan(v).Shop!.Count(Items.Pack,0)==1&&Json(Reload(v))==Json(v),"shops of 0.6 get gear once");

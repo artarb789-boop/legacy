@@ -15,16 +15,21 @@ public sealed record Tariff(string Role,string Id,int Quality,int Buys,int Sells
 public static class Market {
  // Баланс для плейтеста. Покупка у любого торговца дороже продажи любому другому, перепродажа без обработки невыгодна.
  public static readonly Tariff[] All=[
-  new("smith",Items.Ore,0,3,0),new("smith",Items.Axe,0,0,10),new("smith",Items.Axe,1,0,14),
+  new("smith",Items.Ore,0,3,0),new("smith",Items.Axe,0,0,10),new("smith",Items.Axe,1,0,14),new("smith",Items.Vest,0,5,9),
   new("sawyer",Items.Wood,0,2,0),new("sawyer",Items.Board,0,0,2),
-  new("sawyer",Items.Axe,0,6,9),new("sawyer",Items.Axe,1,9,13),new("sawyer",Items.Club,0,5,8)];
+  new("sawyer",Items.Axe,0,6,9),new("sawyer",Items.Axe,1,9,13),new("sawyer",Items.Club,0,5,8),new("sawyer",Items.Pack,0,5,9)];
  public static Shop? Fresh(string role)=>role switch{
-  "smith"=>new(){Money=20,Goods=[new(){Id=Items.Axe,Count=1}]},
-  "sawyer"=>new(){Money=16,Goods=[new(){Id=Items.Board,Count=6}]},_=>null};
+  "smith"=>new(){Money=20,Goods=[new(){Id=Items.Axe,Count=1},new(){Id=Items.Vest,Count=1}]},
+  "sawyer"=>new(){Money=16,Goods=[new(){Id=Items.Board,Count=6},new(){Id=Items.Pack,Count=1}]},_=>null};
 }
 public sealed partial class Village {
  // Запас появляется один раз: в новом мире или при первой загрузке старого сохранения.
  void OpenShops(){foreach(var a in Folks.Concat(Away.Values.SelectMany(a=>a.Folks)))a.Shop??=Market.Fresh(a.Role);}
+ // Лавки версии 0.6 один раз получают снаряжение. Остальной запас и деньги прежние.
+ void Restock(){
+  foreach(var a in Folks.Concat(Away.Values.SelectMany(a=>a.Folks)).Where(a=>a.Shop!=null))
+   if(a.Role is "smith" or "sawyer")a.Shop!.Change(a.Role=="smith"?Items.Vest:Items.Pack,0,1);
+ }
  bool Forgiven(Being a)=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id);
  // Почему цена отличается от обычной. Только личная память самого торговца об этой жизни.
  public string Terms(Being a)=>Forgiven(a)?"Бран помнит твою кражу: за руду платит на 1 меньше, инструменты дороже на 3.":a.Role=="sawyer"&&Taught(a)?"Своему ученику Ждан отдаёт доски за 1.":"Обычная цена.";
@@ -46,7 +51,7 @@ public sealed partial class Village {
   if(count>(buy?a.Shop!.Count(id,quality):hero.Count(id,quality)))return buy?"У торговца столько нет.":"При себе столько нет.";
   if(price*count>(buy?hero.Money:a.Shop!.Money))return buy?"Не хватает монет.":$"У торговца всего {a.Shop!.Money} монет.";
   if(buy&&count>hero.Fits(id))return "В сумке нет места.";
-  return "";
+  return buy?"":Bound(id,quality,count);
  }
  // Самая большая партия, на которую хватает товара, денег и места.
  public int Most(Being a,bool buy,string id,int quality){
