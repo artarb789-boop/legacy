@@ -36,7 +36,9 @@ class App {
  static P? hover;
  static bool failed;
  static long lastKey;
- static readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LegacySim","04");
+ // Плейтест хранит свой мир отдельно и не читает основные сохранения.
+ static readonly bool playtest=Environment.GetCommandLineArgs().Contains("--playtest");
+ static readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LegacySim",playtest?"05-playtest":"04");
  static readonly string file=Path.Combine(folder,"village.json");
  static void Save(){
   // Сохранение старого формата копируется один раз, до первой перезаписи.
@@ -161,7 +163,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.4.1",0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.5.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);
