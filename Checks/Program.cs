@@ -772,3 +772,49 @@ Check(v.Say(forebear,"gift").spent&&v.Armed&&v.TakenBy<0&&Blades(v)==1&&(!v.Near
 // Волк не собеседник, меч под ногами жителя важнее разговора.
 v=Village.New();var wolf=v.Folks.First(n=>n.Role=="wolf");Check(v.Partner(wolf.At)==null,"wolves do not talk");
 bran=v.Folks.First(n=>n.Role=="smith");v.Sword=bran.At;Check(v.Partner(bran.At)==null&&v.Verb(bran.At)=="Взять меч","blade under a person comes first");
+// Торговля.
+int Coins(Village x)=>x.World.Lives.Sum(l=>l.Money)+x.Folks.Concat(x.Away.Values.SelectMany(l=>l.Folks)).Sum(n=>n.Shop?.Money??0)+Total(x,Items.Coin);
+Being Bran(Village x)=>x.Folks.First(n=>n.Role=="smith");
+Being Zhdan(Village x)=>x.Folks.First(n=>n.Role=="sawyer");
+bool Seek(Village x,Func<Being> who)=>Trek(x,p=>p.Dist(who().At)==1);
+// Перепродажа без обработки не приносит денег ни у одного торговца и ни при каких отношениях.
+var moods=new List<Village>();
+foreach(bool thief in new[]{false,true})foreach(bool pupil in new[]{false,true}){
+ var x=thief?Thief():Village.New();if(thief)Talk(x,"guard");
+ if(pupil)Zhdan(x).Remember("lesson",x.Id,x.Turn);moods.Add(x);
+}
+Check(moods.All(x=>Market.All.Where(t=>t.Sells>0).All(b=>Market.All.Where(t=>t.Buys>0&&t.Id==b.Id&&t.Quality==b.Quality).All(t=>
+ x.Price(x.Folks.First(n=>n.Role==b.Role),true,b.Id,b.Quality)>x.Price(x.Folks.First(n=>n.Role==t.Role),false,t.Id,t.Quality)))),"no profit from reselling the same thing");
+// (1) Новый старт: руда Брану, доски у Ждана, ручей без топора.
+v=Village.New();int purse=Coins(v);
+Check(Trek(v,p=>p.Dist(Village.Mine)==1)&&v.Use(Village.Mine)&&v.Use(Village.Mine)&&Seek(v,()=>Bran(v)),"two ores brought to the smith");
+Check(v.Deal(Bran(v),false,Items.Ore,0,2)&&v.World.Hero.Money==6&&Bran(v).Shop!.Money==14&&Bran(v).Shop!.Count(Items.Ore,0)==2,"smith buys ore for coins");
+Check(Seek(v,()=>Zhdan(v))&&v.Deal(Zhdan(v),true,Items.Board,0,2)&&v.World.Hero.Money==2&&Bits(v,Items.Board)==2&&Zhdan(v).Shop!.Count(Items.Board,0)==4&&Coins(v)==purse,"two boards bought, no coin lost");
+Check(Trek(v,p=>p.Dist(Village.Gate)==1)&&v.Use(Village.Gate)&&Trek(v,p=>p==new P(24,14))&&v.Use(ford)&&v.Step(new(0,1))&&v.Use(ford2)&&ToLog(v)&&!v.World.Hero.Axe&&v.World.Hero.Wood==0&&v.HP>0,$"bought boards bridge the creek, hp {v.HP}");
+// (2) Выковать, продать, другим героем выкупить именно этот топор.
+v=Village.New(new("smith"));v.World.Hero.Money=0;
+Check(Trek(v,p=>p.Dist(Village.Mine)==1)&&v.Use(Village.Mine)&&v.Use(Village.Mine)&&v.Use(Village.Mine)&&Trek(v,p=>p.Dist(forge)==1)&&v.Use(forge)&&v.World.Hero.Count(Items.Axe,1)==1,"smith forges a fine axe");
+Check(Seek(v,()=>Zhdan(v))&&v.Deal(Zhdan(v),false,Items.Axe,1,1)&&v.World.Hero.Money==9&&!v.World.Hero.Axe&&Zhdan(v).Shop!.Count(Items.Axe,1)==1,"fine axe hangs at the sawmill");
+v.Next();v=Reload(v);purse=Coins(v);
+Check(v.World.Hero.Money==0&&Trek(v,p=>p.Dist(Village.Mine)==1)&&Enumerable.Range(0,3).All(_=>v.Use(Village.Mine))&&Seek(v,()=>Bran(v))&&v.Deal(Bran(v),false,Items.Ore,0,3),"heir earns by ore");
+Check(Trek(v,p=>p.Dist(Village.Mine)==1)&&Enumerable.Range(0,2).All(_=>v.Use(Village.Mine))&&Seek(v,()=>Bran(v))&&v.Deal(Bran(v),false,Items.Ore,0,2)&&v.World.Hero.Money==15,"second load of ore");
+Check(Seek(v,()=>Zhdan(v))&&v.Deal(Zhdan(v),true,Items.Axe,1,1)&&v.World.Hero.Count(Items.Axe,1)==1&&v.World.Hero.Money==2&&Total(v,Items.Axe)==1&&Zhdan(v).Shop!.Count(Items.Axe,1)==0&&Coins(v)==purse,"heir buys back the very same axe");
+// (4) Свидетель кражи отказывает, после возврата торгует хуже, наследника не касается.
+v=Thief();v.Ore=2;Meet(v,"smith");Check(Free(v,()=>v.Deal(Bran(v),false,Items.Ore,0,1))&&v.Bar(Bran(v),false,Items.Ore,0,1).Contains("клинок")&&Ask(v,Bran(v),"shop") is {Ready:false},"robbed smith closes the shop");
+v.Say(Bran(v),"return");Meet(v,"smith");Check(v.Price(Bran(v),false,Items.Ore,0)==2&&v.Price(Bran(v),true,Items.Axe,0)==13&&v.Terms(Bran(v)).Contains("кражу")&&v.Deal(Bran(v),false,Items.Ore,0,1)&&v.World.Hero.Money==2,"trade resumes on worse terms");
+v.Next();Meet(v,"smith");Check(v.Price(Bran(v),false,Items.Ore,0)==3&&v.Terms(Bran(v))=="Обычная цена.","heir gets the usual price");
+v=Village.New();v.World.Hero.Money=3;Meet(v,"sawyer");v.Say(Zhdan(v),"lesson");Meet(v,"sawyer");
+Check(v.Price(Zhdan(v),true,Items.Board,0)==1&&v.Terms(Zhdan(v)).Contains("ученику")&&v.Price(Bran(v),false,Items.Ore,0)==3&&v.Deal(Zhdan(v),true,Items.Board,0,3)&&v.World.Hero.Money==0,"pupil pays less for boards, only at his teacher");
+// Отказы ничего не списывают: расстояние, деньги, запас, место, количество, чужой товар.
+v=Village.New();v.World.Hero.Money=100;var saws=Meet(v,"sawyer");
+Check(Free(v,()=>v.Deal(saws,true,Items.Board,0,7))&&Free(v,()=>v.Deal(saws,true,Items.Board,0,0))&&Free(v,()=>v.Deal(saws,true,Items.Board,0,-2))&&Free(v,()=>v.Deal(saws,false,Items.Board,0,1))&&Free(v,()=>v.Deal(saws,true,Items.Ore,0,1))&&Free(v,()=>v.Deal(Bran(v),true,Items.Axe,0,1)),"wrong lots are refused whole");
+v.World.Hero.Wood=3;Check(Free(v,()=>v.Deal(saws,true,Items.Board,0,1))&&v.Most(saws,true,Items.Board,0)==0,"no room, no purchase");
+v.World.Hero.Wood=0;v.World.Hero.Money=3;Check(Free(v,()=>v.Deal(saws,true,Items.Board,0,2))&&v.Most(saws,true,Items.Board,0)==1,"no money, no purchase");
+v.World.Hero.Give(Items.Axe,3);Check(v.Most(saws,false,Items.Axe,0)==2&&Free(v,()=>v.Deal(saws,false,Items.Axe,0,3))&&v.Deal(saws,false,Items.Axe,0,2)&&saws.Shop!.Money==4,"purse of a trader is finite");
+v=Village.New();v.Sword=null;v.Heart=null;Meet(v,"smith");Check(v.Price(Bran(v),false,"sword",0)==0&&v.World.Hero.Items.Count==0&&Free(v,()=>v.Deal(Bran(v),false,"sword",0,1)),"unique things are not for sale");
+v.HP=0;Check(Free(v,()=>v.Deal(Bran(v),true,Items.Axe,0,1)),"the dead do not trade");
+// Дубинка из руки продаётся, запас не пополняется загрузкой, старые сохранения получают его один раз.
+v=Village.New();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);saws=Meet(v,"sawyer");Check(v.Deal(saws,false,Items.Club,0,1)&&v.Damage==1&&v.World.Hero.Money==5,"sold club leaves the hand");
+v.World.Hero.Money=100;Meet(v,"sawyer");v.Deal(saws,true,Items.Board,0,6);v=Reload(Reload(v));Check(Zhdan(v).Shop!.Count(Items.Board,0)==0&&Json(Reload(v))==Json(v),"empty shelf stays empty after reload");
+var closedShop=System.Text.Json.Nodes.JsonNode.Parse(Before(Village.New()))!.AsObject();foreach(var n in closedShop["Folks"]!.AsArray())n!.AsObject().Remove("Shop");
+v=FromJson(closedShop.ToJsonString());Check(Bran(v).Shop is {Money:20}&&Zhdan(v).Shop!.Count(Items.Board,0)==6,"old world opens its shops once");

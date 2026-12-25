@@ -1,0 +1,66 @@
+using System.Text.Json.Serialization;
+namespace Legacy;
+// Кошелёк и запас торговца. Конечны, хранятся вместе с жителем и сами не пополняются.
+public sealed class Shop {
+ public int Money {get;set;}
+ public List<Stack> Goods {get;set;}=[];
+ public int Count(string id,int quality)=>Goods.Where(s=>s.Same(id,quality)).Sum(s=>s.Count);
+ public void Change(string id,int quality,int count){
+  if(Goods.FirstOrDefault(s=>s.Same(id,quality)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality});
+  s.Count+=count;if(s.Count==0)Goods.Remove(s);
+ }
+}
+// Buys — сколько торговец платит за штуку, Sells — за сколько отдаёт. 0 — не торгует.
+public sealed record Tariff(string Role,string Id,int Quality,int Buys,int Sells);
+public static class Market {
+ // Баланс для плейтеста. Покупка у любого торговца дороже продажи любому другому, перепродажа без обработки невыгодна.
+ public static readonly Tariff[] All=[
+  new("smith",Items.Ore,0,3,0),new("smith",Items.Axe,0,0,10),new("smith",Items.Axe,1,0,14),
+  new("sawyer",Items.Wood,0,2,0),new("sawyer",Items.Board,0,0,2),
+  new("sawyer",Items.Axe,0,6,9),new("sawyer",Items.Axe,1,9,13),new("sawyer",Items.Club,0,5,8)];
+ public static Shop? Fresh(string role)=>role switch{
+  "smith"=>new(){Money=20,Goods=[new(){Id=Items.Axe,Count=1}]},
+  "sawyer"=>new(){Money=16,Goods=[new(){Id=Items.Board,Count=6}]},_=>null};
+}
+public sealed partial class Village {
+ // Запас появляется один раз: в новом мире или при первой загрузке старого сохранения.
+ void OpenShops(){foreach(var a in Folks.Concat(Away.Values.SelectMany(a=>a.Folks)))a.Shop??=Market.Fresh(a.Role);}
+ bool Forgiven(Being a)=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id);
+ // Почему цена отличается от обычной. Только личная память самого торговца об этой жизни.
+ public string Terms(Being a)=>Forgiven(a)?"Бран помнит твою кражу: за руду платит на 1 меньше, инструменты дороже на 3.":a.Role=="sawyer"&&Taught(a)?"Своему ученику Ждан отдаёт доски за 1.":"Обычная цена.";
+ // Цена за штуку, 0 — торговец этим не занимается. buy — покупает герой.
+ public int Price(Being a,bool buy,string id,int quality){
+  if(Market.All.FirstOrDefault(t=>t.Role==a.Role&&t.Id==id&&t.Quality==quality) is not Tariff t)return 0;
+  int price=buy?t.Sells:t.Buys;if(price==0)return 0;
+  if(Forgiven(a))return buy?price+3:Math.Max(1,price-1);
+  return buy&&id==Items.Board&&a.Role=="sawyer"&&Taught(a)?1:price;
+ }
+ // Почему с торговцем сейчас нельзя иметь дело.
+ public string Closed(Being a)=>a.Shop==null?"Здесь не торгуют.":!Near(a)?"Собеседника рядом нет.":a.Role=="smith"?Refusal:"";
+ // Почему сделка невозможна. Пустая строка — можно.
+ public string Bar(Being a,bool buy,string id,int quality,int count){
+  if(Closed(a) is var closed&&closed!="")return closed;
+  var hero=World.Hero;long price=Price(a,buy,id,quality);
+  if(price==0)return a.Name+" этим не торгует.";
+  if(count<1)return "Выбери количество.";
+  if(count>(buy?a.Shop!.Count(id,quality):hero.Count(id,quality)))return buy?"У торговца столько нет.":"При себе столько нет.";
+  if(price*count>(buy?hero.Money:a.Shop!.Money))return buy?"Не хватает монет.":$"У торговца всего {a.Shop!.Money} монет.";
+  if(buy&&count>hero.Fits(id))return "В сумке нет места.";
+  return "";
+ }
+ // Самая большая партия, на которую хватает товара, денег и места.
+ public int Most(Being a,bool buy,string id,int quality){
+  int price=Price(a,buy,id,quality);if(price==0||a.Shop==null)return 0;
+  var hero=World.Hero;
+  return buy?Math.Min(Math.Min(a.Shop.Count(id,quality),hero.Money/price),hero.Fits(id)):Math.Min(hero.Count(id,quality),a.Shop.Money/price);
+ }
+ // Вся партия за один ход. Отказ ничего не меняет.
+ public bool Deal(Being a,bool buy,string id,int quality,int count){
+  if(Bar(a,buy,id,quality,count) is var why&&why!=""){Add(why);return false;}
+  var hero=World.Hero;var shop=a.Shop!;int sum=Price(a,buy,id,quality)*count;
+  if(buy){shop.Change(id,quality,-count);hero.Give(id,count,quality);hero.Money-=sum;shop.Money+=sum;}
+  else{hero.Lose(id,count,quality);shop.Change(id,quality,count);hero.Money+=sum;shop.Money-=sum;}
+  Add($"{(buy?"Куплено":"Продано")}: {Items.Title(id,quality).ToLower()} ×{count} за {sum}. Монет: {hero.Money}.");
+  Advance();return true;
+ }
+}

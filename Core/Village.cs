@@ -12,6 +12,7 @@ public sealed class Being {
  public int Hp {get;set;}=5;
  public int Old {get;set;}=-1;
  public List<Memory> Memories {get;set;}=[];
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Shop? Shop {get;set;}
  public void Remember(string kind,int life,int turn,int closed=-1)=>Memories.Add(new(){Kind=kind,Life=life,Turn=turn,Closed=closed});
  // Событие завершилось: обновлённую историю снова можно рассказать каждому.
  public void Close(string kind,int life,int turn){
@@ -103,6 +104,7 @@ public sealed partial class Village : IJsonOnDeserialized {
    foreach(var (id,a) in Away)Clear(id,a.Folks,a.Stumps,a.Planks,null);
   }
   if(Version<4)Inherit();
+  OpenShops();
   Version=Layout;
  }
  // Клетка тайника у тракта в Соль-Доле. Отмечена, пока в ней лежат вещи из старого сохранения.
@@ -205,7 +207,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   void Add(string name,string role,int x,int y)=>v.Folks.Add(new(){Name=name,Role=role,At=new(x,y),Home=new(x,y)});
   Add("Бран","smith",13,13);Add("Лев","guard",21,17);Add("Яра","villager",12,20);
   Add("Серый волк","wolf",35,18);Add("Белый волк","wolf",42,17);Add("Лесной волк","wolf",37,9);
-  v.Expand();
+  v.Expand();v.OpenShops();
   v.Add("У колокола нет сердца. Его видели в руинах за рекой.");
   v.Add("Подойди к столу в кузнице. Нажми E рядом с мечом.");
   return v;

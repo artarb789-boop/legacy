@@ -68,19 +68,22 @@ class App {
   }
  }
  // Пункт меню тратит ход либо открывает окно.
- static void Pick(){if(view.Choose(world))Save();if(view.Request!=""){overlay=view.Request;view.Request="";if(overlay=="talk")Save();}}
+ static void Pick(){if(view.Choose(world))Save();Follow();}
+ // Окно, которое попросили открыть меню или разговор.
+ static void Follow(){if(view.Request!=""){overlay=view.Request;view.Request="";if(overlay=="talk")Save();}}
  // E и щелчок: с жителем начинается разговор, остальное выполняется сразу.
  static bool Touch(P p){
   if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
   return world.Use(p);
  }
- static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";}
+ static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";Follow();}
  static void Key(int k){
   if(view.Focus!=null){
    if(k==27)view.Focus=null;else if(k==38||k==40)view.Cycle(k==38?-1:1);else if(k==13)Pick();return;
   }
   if(overlay=="create"){CreateKey(k);return;}
   if(overlay=="bag"&&world.HP>0){Bag(view.BagKey(world,k));return;}
+  if(overlay=="trade"&&world.HP>0){Bag(view.TradeKey(world,k));return;}
   if(overlay=="talk"&&world.HP>0){Bag(view.TalkKey(world,k));return;}
   if(overlay=="craft"&&world.HP>0){Bag(view.CraftKey(world,k));return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
@@ -129,8 +132,8 @@ class App {
       if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
       return 0;
      }
-     if(overlay is "bag" or "craft" or "talk"&&world.HP>0){
-      hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):overlay=="talk"?view.TalkClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
+     if(overlay is "bag" or "craft" or "talk" or "trade"&&world.HP>0){
+      hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):overlay=="talk"?view.TalkClick(world,mx,my,m==516):overlay=="trade"?view.TradeClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
      }
      if(m==516){
       if(view.Focus!=null)view.Focus=null;
@@ -177,6 +180,9 @@ class App {
    overlay="talk";world=Village.New();world.Ore=1;var bran=world.Folks.First(n=>n.Role=="smith");world.Player=bran.At+new P(0,1);view.OpenTalk(world,bran);Shot("TalkBran");
    world.Ore=0;bran.At=new(13,13);world.Player=new(15,14);world.Use(Village.Table);world.Player=bran.At+new P(0,1);view.OpenTalk(world,bran);Shot("TalkThief");
    world=Village.New(new("carpenter"));world.Sword=null;world.Next();var elder=world.Folks.First(n=>n.Role=="old");elder.Name="Велислав Железнобородый";world.Player=elder.At+new P(0,1);view.OpenTalk(world,elder);view.TalkKey(world,50);Shot("TalkOld");
+   overlay="trade";world=Village.New();world.Ore=3;bran=world.Folks.First(n=>n.Role=="smith");world.Player=bran.At+new P(0,1);view.OpenTrade(bran);view.TradeKey(world,32);Shot("TradeSell");
+   world.Ore=0;world.World.Hero.Money=6;world.World.Hero.Give(Items.Axe,1,1);world.World.Hero.Wood=2;var zhdan=world.Folks.First(n=>n.Role=="sawyer");world.Player=zhdan.At+new P(0,1);view.OpenTrade(zhdan);view.TradeKey(world,40);view.TradeKey(world,40);view.TradeKey(world,39);Shot("TradeBuy");
+   world.World.Hero.Money=1;Shot("TradeRefuse");
    overlay="";return;
   }
   try{
@@ -187,7 +193,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.5.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.6.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);

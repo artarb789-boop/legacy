@@ -10,6 +10,7 @@ partial class View {
  (bool spent,bool close) Reply(Village v){
   var list=v.Replies(partner!);answer=Math.Clamp(answer,0,list.Count-1);var r=list[answer];
   if(r.Id==Village.Leave)return (false,true);
+  if(r.Id=="shop"&&r.Ready){OpenTrade(partner!);Request="trade";return (false,true);}
   var (line,spent)=v.Say(partner!,r.Id);if(line!="")speech=line;
   answer=Math.Clamp(answer,0,v.Replies(partner!).Count-1);return (spent,false);
  }
@@ -40,7 +41,7 @@ partial class View {
    var r=list[i];int y=AnswerTop+i*AnswerLine;
    if(i==answer){R(276,y,720,AnswerLine-4,Edge);R(276,y,3,AnswerLine-4,Gold);}
    Text(284,y+7,(i+1).ToString(),16,Gold);Text(312,y+7,r.Text,16,r.Ready?Paper:Muted,320);
-   if(r.Deed)Text(640,y+7,r.Ready?"1 ход":r.Reason,16,r.Ready?Green:Red,350);
+   if(r.Deed||!r.Ready)Text(640,y+7,r.Ready?"1 ход":r.Reason,16,r.Ready?Green:Red,350);
   }
   Text(284,656,"Цифры или стрелки   Выбор      Enter   Ответить      Esc   Уйти",16,Green);
  }

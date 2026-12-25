@@ -50,6 +50,7 @@ partial class View {
   var who=v.Partner(q);
   if(label!=""||loot.Count==0&&station=='\0'&&who==null)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
   if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
+  if(who?.Shop!=null)list.Add(new("Торговать","0 ходов",v.Closed(who),x=>{OpenTrade(who);Request="trade";return false;}));
   if(station!='\0')list.Add(new("Изготовить","0 ходов","",x=>{OpenCraft(x,station);Request="craft";return false;}));
   list.AddRange(loot);
   list.Add(new("Осмотреть","0 ходов","",x=>{Inspect(x,q);return false;}));return list;

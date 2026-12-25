@@ -54,11 +54,19 @@ static class ActionChecks {
   // Разговор: меню сохраняет быстрое действие, расспросы бесплатны, дело стоит ход.
   v=Village.New();v.Ore=1;var smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);
   u.OpenActions(smith.At,400,300,v);u.Cycle();Check(!u.Choose(v)&&u.Request=="talk"&&v.Turn==0&&v.Ore==1&&u.Partner==smith);u.Request="";
-  Check(u.TalkKey(v,50)==(false,false)&&u.TalkKey(v,40)==(false,false)&&u.TalkKey(v,13)==(false,false)&&u.TalkKey(v,57)==(false,false)&&v.Turn==0&&v.Ore==1);
+  Check(u.TalkKey(v,51)==(false,false)&&u.TalkKey(v,40)==(false,false)&&u.TalkKey(v,13)==(false,false)&&u.TalkKey(v,57)==(false,false)&&v.Turn==0&&v.Ore==1);
   Check(u.TalkKey(v,27)==(false,true)&&u.TalkClick(v,10,10,false)==(false,true)&&u.TalkClick(v,300,400,true)==(false,false)&&v.Ore==1);
   Check(u.TalkClick(v,300,400,false)==(true,false)&&v.Ore==0&&v.Legal&&v.Turn==1);
   u.OpenTalk(v,smith);u.TalkKey(v,38);Check(u.TalkKey(v,13)==(false,true));
   v=Village.New();v.Ore=1;smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);u.OpenActions(smith.At,400,300,v);Check(u.Choose(v)&&v.Legal&&v.Turn==1);
+  // Торговля: выбор и отказ бесплатны, партия стоит ход, окно открывают разговор и меню.
+  v=Village.New();v.Ore=3;smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);
+  u.OpenTalk(v,smith);Check(u.TalkKey(v,50)==(false,true)&&u.Request=="trade");u.Request="";
+  u.OpenActions(smith.At,400,300,v);u.Cycle();u.Cycle();Check(!u.Choose(v)&&u.Request=="trade"&&v.Turn==0);u.Request="";
+  Check(u.TradeKey(v,39)==(false,false)&&u.TradeKey(v,13)==(true,false)&&v.Ore==1&&v.World.Hero.Money==6&&v.Turn==1);
+  v.Player=smith.At+new P(0,1);Check(u.TradeClick(v,700,225,false)==(false,false)&&u.TradeClick(v,300,600,false)==(false,false)&&v.World.Hero.Money==6);
+  Check(u.TradeClick(v,300,225,false)==(false,false)&&u.TradeClick(v,570,475,false)==(false,false)&&u.TradeClick(v,300,600,false)==(true,false)&&v.Ore==0&&v.World.Hero.Money==9);
+  Check(u.TradeKey(v,27)==(false,true)&&u.TradeClick(v,10,10,false)==(false,true));
   Console.WriteLine("PASS actions");
  }
 }
