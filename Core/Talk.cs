@@ -35,6 +35,7 @@ public sealed partial class Village {
    case "smith":
     if(Stocked||Wanted||Grudge)list.Add(new("trade","Отдать 1 руду за клинок",true,Unsold));
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
+    list.Add(new("shop","Торговать",false,Refusal));
     list.Add(new("blade","Что скажешь о клинке?"));
     if(a.Memories.Any(m=>m.Kind=="theft"))list.Add(new("theft","Расскажи о краже"));
     list.Add(new("axe","Как сделать топор?"));break;
@@ -43,6 +44,7 @@ public sealed partial class Village {
     list.Add(new("wanted","За что здесь ищут?"));list.Add(new("gate","Что за южными воротами?"));break;
    case "sawyer":
     list.Add(new("lesson","Взять урок плотницкого дела",true,Taught(a)?"Урок уже был.":""));
+    list.Add(new("shop","Торговать"));
     list.Add(new("road","Как дойти до штольни?"));list.Add(new("boards","Как сделать доски и настил?"));break;
    case "old":
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
@@ -57,8 +59,9 @@ public sealed partial class Village {
  public (string line,bool spent) Say(Being a,string id){
   if(!Near(a))return ("Собеседника рядом нет.",false);
   if(Replies(a).FirstOrDefault(r=>r.Id==id) is not Reply reply||id==Leave)return ("",false);
-  if(!reply.Deed)return (Answer(a,id),false);
   if(!reply.Ready)return (reply.Reason,false);
+  if(id=="shop")return (Terms(a),false);
+  if(!reply.Deed)return (Answer(a,id),false);
   string line;
   if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
   else{
