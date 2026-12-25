@@ -39,6 +39,7 @@ partial class View {
   Text(x,y,line,sz,c);return y+sz+5;
  }
  int X,Y;
+ string shown="";
  public P? Pick(int x,int y)=>x>=0&&x<960&&y>=64&&y<704?new(X+x/40,Y+(y-64)/40):null;
  void Tag(int x,int y,string s,int color){
   int w=Text(0,0,s,14,draw:false);
@@ -47,9 +48,11 @@ partial class View {
  }
  public void Draw(Village v,int tick,P? hover,string popup){
   map=v;
+  // Одинаковые координаты разных местностей рисуются независимо.
+  if(shown!=v.Map){ground.Clear();shown=v.Map;}
   // Клетка воды, на которую E положит настил.
   P? target=v.Nearby() is P near&&v.TileAt(near)=='~'?near:null;
-  var p=v.Player;X=Math.Clamp(p.X-11,0,Village.W-24);Y=Math.Clamp(p.Y-8,0,Village.H-16);
+  var p=v.Player;X=Math.Clamp(p.X-11,0,v.Land.W-24);Y=Math.Clamp(p.Y-8,0,v.Land.H-16);
   int SX(P q)=>(q.X-X)*40;int SY(P q)=>(q.Y-Y)*40+64;
   Array.Fill(Pixels,Ink);
   for(int j=0;j<16;j++)for(int i=0;i<24;i++){
@@ -59,11 +62,11 @@ partial class View {
   for(int j=0;j<16;j++)for(int i=0;i<24;i++){
    P q=new(i+X,j+Y);int x=i*40,y=64+j*40;Props(q,x,y);
    if(v.Graves.Contains(q))Stamp(x,y,15);
-   if(q==v.Sword){
+   if(q==v.Blade){
     for(int k=0;k<19;k++){R(x+9+k,y+26-k,6,6,0x142025);R(x+10+k,y+27-k,4,4,k<5?Gold:0xe6f8f3);}
     for(int k=0;k<12;k++)R(x+8+k,y+18+k,3,3,Gold);
    }
-   if(q==v.Heart||q==Village.Altar&&v.Restored){R(x+14,y+8,12,22,0x58dbc5);R(x+10,y+13,20,12,Green);R(x+17,y+11,5,14,Paper);}
+   if(q==v.Relic||v.Spot(q,Village.Altar)&&v.Restored){R(x+14,y+8,12,22,0x58dbc5);R(x+10,y+13,20,12,Green);R(x+17,y+11,5,14,Paper);}
    if(q==hover)Frame(x,y,40,40,q.Dist(p)<=1?Gold:Muted);
    else if(hover==null&&q==target)Frame(x,y,40,40,Gold);
   }
@@ -75,14 +78,18 @@ partial class View {
    if(a>0)for(int y=SY(q);y<SY(q)+40;y++)for(int x=SX(q);x<SX(q)+40;x++)Pixels[y*W+x]=Mix(Pixels[y*W+x],Ink,a);
   }
   void Mark(P q,string s,int col=Gold){if(q!=p)Tag(SX(q)+20,SY(q)-35,s,col);}
-  if(v.Sword is P sw)Mark(sw,"Заря");
-  if(v.Heart is P he)Mark(he,"Сердце",Green);
+  if(v.Blade is P sw)Mark(sw,"Заря");
+  if(v.Relic is P he)Mark(he,"Сердце",Green);
+  if(v.Town){
   Mark(Village.Mine,"Руда");Mark(Village.Altar,"Колокол",Green);
   Mark(Village.Saw,"Лесопилка");Mark(Village.Sign,"Указатель");Mark(Village.Gate,"Южные ворота");
+  }else{
+   Mark(Regions.PassSign,"В Соль-Дол",Green);Mark(Regions.Fork,"Развилка");Mark(Regions.AditSign,"Штольня");Mark(Regions.Journal,"Журнал");
+  }
   foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
   R(0,0,W,64,Ink);R(960,0,320,H,Ink);R(0,704,960,96,Ink);
   R(0,62,W,2,Edge);R(960,64,2,736,Edge);
-  Text(24,13,"Н А С Л Е Д И Е",26,Gold);Text(315,21,"СОЛЬ-ДОЛ    /    ЖЕЛЕЗНЫЙ ТРАКТ",16,Muted);
+  Text(24,13,"Н А С Л Е Д И Е",26,Gold);Text(315,21,v.Town?"СОЛЬ-ДОЛ    /    ЖЕЛЕЗНЫЙ ТРАКТ":"ЖЕЛЕЗНЫЙ ПЕРЕВАЛ",16,Muted);
   Text(753,20,$"Ход {v.Turn}   ·   Жизнь {v.Id+1}",16);
   Text(984,20,"M   Карта       F1   Помощь",16,Green);
   Text(984,82,v.World.Hero.Name,26);Text(1150,90,$"{v.HP} / 10",18,Red);
@@ -111,7 +118,7 @@ partial class View {
   var hero=v.World.Hero;
   return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",
    $"{hero.Name}: {hero.Job.ToLower()}. {Origins.Backgrounds.First(b=>b.Id==hero.Background).Name}. {Traits([..hero.Traits])}.",
-   (v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
+   (v.SwordAt is string at&&at!=v.Map?"Меч "+Regions.Get(at).Where:v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
    $"Волков убито: {v.Kills}     Замечено краж: {v.Thefts}     Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)];
  }
  // Характеристики и только те навыки, которых герой уже коснулся.
@@ -134,24 +141,34 @@ partial class View {
  void Overlay(Village v,string kind){
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
-  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  string title=kind switch{"dead"=>"Герой погиб","map"=>v.Town?"Соль-Дол и окрестности":v.Land.Name,"life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
   Text(283,119,title,26,Gold);
   if(kind=="map"){
-   for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
+   for(int y=0;y<v.Land.H;y++)for(int x=0;x<v.Land.W;x++){
     var q=new P(x,y);
-    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,_=>0x506349};
-    if(q==v.Sword||q==Village.Mine)c=Gold;
-    if(q==Village.Altar||q==v.Heart)c=0x45ffee;
-    if(q==Village.Saw||v.TileAt(q)=='G')c=Green;
+    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,'r'=>0x2f3536,'d'=>0xb19262,'z'=>0x918b7a,'m' or 'e' or 'v'=>0x5d4c3e,_=>0x506349};
+    if(q==v.Blade||v.Spot(q,Village.Mine)||v.TileAt(q)=='j')c=Gold;
+    if(v.Spot(q,Village.Altar)||q==v.Relic)c=0x45ffee;
+    if(v.TileAt(q) is 'W' or 'G' or 'U'||!v.Town&&v.TileAt(q)=='S')c=Green;
     if(v.At(q)?.Role=="old")c=0xff81fc;
     R(284+x*9,166+y*9,9,9,c);
    }
    Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
    int ym=166;
    void Note(string head,string text,int color){Text(766,ym,head,16,color);ym=Wrap(766,ym+21,text,250,16,Muted)+8;}
-   Note("Белая рамка","ты",Paper);Note("Золото","руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
+   Note("Белая рамка","ты",Paper);
+   if(v.Town){
+   Note("Золото","руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
    Note("Зелёный","лесопилка и южные ворота",Green);Note("Розовый","прежний герой",0xff81fc);
-   Note("Север","кузница",Paper);Note("Восток","руины за рекой",Paper);Note("Юг","слобода и жилой ряд",Paper);
+   Note("Север","кузница",Paper);Note("Восток","руины за рекой",Paper);Note("Юг","слобода, жилой ряд и ворота на Железный перевал",Paper);
+   }else{
+    Note("Зелёный","указатели, северный ведёт в Соль-Дол",Green);Note("Золото","журнал в штольне",Gold);
+    Note("Запад","долгая сухая тропа, волк",Paper);Note("Восток","короткий путь через ручей",Paper);Note("Розовый","прежний герой",0xff81fc);
+   }
+   // Подсказка о вещах, оставленных в другой местности.
+   string way=v.Town?"через южные ворота":"по указателю на севере";
+   if(v.SwordAt is string sa&&sa!=v.Map)Note("Меч",Regions.Get(sa).Where+", "+way,Gold);
+   if(v.HeartAt is string ha&&ha!=v.Map)Note("Сердце",Regions.Get(ha).Where+", "+way,0x45ffee);
   }else if(kind=="skills")Growth(v.World.Hero);
   else if(kind=="create"){Create();return;}
   else{

@@ -24,9 +24,10 @@ partial class View {
  int N(int n)=>Village.Noise(p.X,p.Y,salt++)%n;
  void D(int u,int v,int w,int h,int c){
  for(int j=Math.Max(v,0);j<Math.Min(40,v+h);j++)for(int i=Math.Max(u,0);i<Math.Min(40,u+w);i++)b[j*40+i]=c;}
- bool wood=Village.Floor(p);
+ bool wood=map.Town&&Village.Floor(p);
  int texture=Texture(p,t);
  if(texture>=0)PaintTile(texture,b);
+ else if(t is 'r' or 'm' or 'e' or 'j' or 'v')PaintRock(p,t,b);
  else if((wood&&t!='#')||t=='+'){
  Array.Fill(b,0x422b24);
  for(int j=0;j<40;j+=10){
@@ -82,8 +83,9 @@ partial class View {
  R(x+11,y+24,19,9,0x2c2a1c);R(x+12,y+17,16,14,0x5b3a26);R(x+10,y+27,4,4,0x5b3a26);R(x+27,y+28,4,3,0x5b3a26);
  R(x+13,y+15,14,7,0xc99a5c);R(x+15,y+17,10,3,0x9a6b3c);R(x+18,y+18,4,1,0xe2bd80);
  }
- // Предметы слободы из Tiles/objects.png.
- int item=t switch{'W'=>0,'L'=>1,'x'=>2,'S'=>4,'l'=>5,'w'=>6,'k'=>8,'b'=>10,'t'=>11,_=>-1};
+ if(t=='z')for(int i=0;i<5;i++){int u=x+3+Village.Noise(q.X,q.Y,90+i)%31,w=4+Village.Noise(q.X,q.Y,95+i)%5,h=y+4+Village.Noise(q.Y,q.X,90+i)%30;R(u,h,w,w-1,0x34302c);R(u,h,w-1,w-2,0x85857b);R(u,h,w-2,1,0xb4b4a6);}
+ // Предметы из Tiles/objects.png.
+ int item=t switch{'W'=>0,'L'=>1,'x'=>2,'S' or 'U'=>4,'l'=>5,'w'=>6,'k'=>8,'b'=>10,'t'=>11,'e'=>12,'j'=>13,'v'=>14,_=>-1};
  if(item>=0)ObjectTile(x,y,item);
  if(t=='h')Stamp(x,y,8);
  if(t=='G'){

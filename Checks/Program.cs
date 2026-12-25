@@ -425,7 +425,7 @@ Check(v.Use(Master(v).At)&&v.Turn==still+1&&Craft(v) is {Theory:1,Practice:0,Exp
 v=Reload(Reload(v));string taught=Grown(v);
 Check(Lesson(v)&&Grown(v)==taught&&v.Journal[^1].Contains("топор"),"second talk after reload gives a hint");
 v.World.Hero.Axe=true;Lesson(v);Check(Grown(v)==taught&&v.Journal[^1].Contains("Настил"),"hint follows progress");
-Check(Trek(v,p=>p==roomA)&&Trek(v,p=>p==roomB)&&Trek(v,p=>p.Dist(Village.Gate)==1)&&Refused(v,Village.Gate)&&Trek(v,p=>p==Village.Spawn),"homes, gate and way back");
+Check(Trek(v,p=>p==roomA)&&Trek(v,p=>p==roomB)&&Trek(v,p=>p.Dist(Village.Gate)==1)&&Trek(v,p=>p==Village.Spawn),"homes, gate and way back");
 v.Player=Village.Sign+new P(0,1);Check(v.Nearby()==Village.Sign&&Refused(v,Village.Sign),"sign is free to read");
 v.Player=Village.Saw+new P(-1,0);v.Folks[^1].At=new(10,40);Check(v.Nearby()==Village.Saw&&Refused(v,Village.Saw),"saw table is free to inspect");
 for(int i=0;i<8;i++)v.Next();
@@ -449,3 +449,110 @@ v=Village.New();v.Thefts=1;v.Wanted=true;v.Folks[1].At=new(16,31);v.Player=new(1
 Check(v.Folks[1].At.Y>=34,"guard walks across old border");
 v=Village.New();for(int i=0;i<300;i++){v.Wait();var m=Master(v);if(!Village.Open(m.At)||m.At.X>12||m.At.Y<37)throw new Exception("master left yard "+m.At);}
 Check(v.HP==10,"master keeps to his yard");
+// Железный перевал.
+const string town=Regions.SolDol,pass=Regions.IronPass;
+P atGate=Village.Gate+new P(0,-1),atSign=Regions.PassSign+new P(0,1);
+Village Out(Village x){x.Player=atGate;x.Wanted=false;if(!x.Use(Village.Gate))throw new Exception("gate refused");return x;}
+bool Home(Village x)=>Trek(x,p=>p.Dist(Regions.PassSign)==1)&&x.Use(Regions.PassSign);
+bool ToLog(Village x)=>Trek(x,p=>p.Dist(Regions.Journal)==1);
+Village Calm(Village x){foreach(var n in x.Folks)if(n.Role=="wolf")n.Hp=0;return x;}
+Progress Ore(Village x)=>x.World.Hero.Progress(Skills.Mining);
+string Local(Area a)=>System.Text.Json.JsonSerializer.Serialize(a);
+int Way(Func<P,bool> open,P from,P to){
+ var far=new Dictionary<P,int>{{from,0}};var todo=new Queue<P>([from]);
+ while(todo.TryDequeue(out var p))foreach(var q in Village.Dir.Select(k=>p+k))if(open(q)&&far.TryAdd(q,far[p]+1))todo.Enqueue(q);
+ return far.GetValueOrDefault(to,-1);
+}
+var hills=Regions.Get(pass);
+bool Dry(P p)=>" dzem".Contains(hills.Tile(p));
+P fork=new(16,7),exit=new(22,25);
+int dry=Way(Dry,fork,exit),wetWay=Way(p=>Dry(p)||hills.Tile(p)=='~',fork,exit);
+Check(dry>0&&wetWay>0&&wetWay*3<dry*2,$"creek is a real shortcut: {wetWay} against {dry}");
+Check(Way(p=>Dry(p)&&p.X>12,fork,exit)<0,"only the western trail is dry");
+Check(Enumerable.Range(0,51).All(x=>!Dry(new(x,0))&&!Dry(new(x,34)))&&Enumerable.Range(0,35).All(y=>!Dry(new(0,y))&&!Dry(new(50,y))),"pass is closed around");
+// Дорога туда и обратно без топора, боя и рубки.
+v=Calm(Village.New());
+Check(Trek(v,p=>p==atGate)&&v.Nearby()==Village.Gate&&v.Verb(Village.Gate).Contains("перевал"),"gate names destination");
+still=v.Turn;var local=v.Local;
+Check(v.Use(Village.Gate)&&v.Turn==still+1&&v.Map==pass&&v.Player==atSign&&v.Local==0&&v.Away[town].Local==local,"crossing costs one shared turn");
+Check(ToLog(v)&&v.HP>0&&v.Planks.Count==0&&!v.World.Hero.Axe&&v.Kills==0,$"dry trail to adit without axe or fight, hp {v.HP}");
+string kept=v.World.Hero.Load+" "+v.Ore+" "+v.HP;still=v.Turn;
+Check(v.Use(Regions.Journal)&&v.Turn==still+1&&Ore(v) is {Theory:1,Practice:0,Exp:0}&&kept==v.World.Hero.Load+" "+v.Ore+" "+v.HP,"log gives one level of theory only");
+v=Reload(Reload(v));string known=Json(v);
+Check(!v.Use(Regions.Journal)&&Ore(v).Theory==1&&v.Turn==still+1&&v.Read,"log teaches once, also after reload");
+Check(Home(v)&&v.Town&&v.Player==atGate&&v.HP>0&&Trek(v,p=>p==Village.Spawn),$"free way home, hp {v.HP}");
+v.Next();Out(v);Calm(v);
+Check(ToLog(v)&&v.Use(Regions.Journal)&&Ore(v).Theory==1&&v.Readers.Count==2,"next life reads the log again");
+v=Village.New();Ore(v).Theory=Progress.Max;Out(v);Calm(v);ToLog(v);
+Check(v.Use(Regions.Journal)&&Ore(v).Theory==Progress.Max,"log respects theory cap");
+// Восточный путь с настилом, начатым до сохранения.
+v=Smithed();v.World.Hero.Axe=true;Out(v);Calm(v);
+var grove=(from y in Enumerable.Range(2,13) from x in Enumerable.Range(13,28) where hills.Tile(new(x,y))=='T' select new P(x,y)).ToHashSet();
+for(int i=0;i<2;i++)Check(Trek(v,p=>Village.Dir.Any(k=>grove.Contains(p+k)&&v.TileAt(p+k)=='T'))&&v.Use(Village.Dir.Select(k=>v.Player+k).First(p=>grove.Contains(p)&&v.TileAt(p)=='T')),"near bank gives wood "+i);
+P ford=new(24,15),ford2=new(24,16);
+Check(Trek(v,p=>p==new P(24,14))&&v.Use(ford)&&v.World.Hero.Wood==1&&v.Planks.Contains(ford),"first plank over the creek");
+v=Reload(v);
+Check(v.Map==pass&&v.Player==new P(24,14)&&v.TileAt(ford)=='n'&&v.TileAt(ford2)=='~'&&v.Stumps.Count==2,"unfinished crossing survives reload on the pass");
+Check(v.Step(new(0,1))&&v.Use(ford2)&&v.Step(new(0,1))&&v.Step(new(0,1))&&ToLog(v),"second plank opens the short way");
+var cut2=v.Stumps.ToArray();
+Check(Home(v)&&v.Planks.Count==0&&v.Stumps.Count==0&&cut2.Concat([ford,ford2]).All(p=>v.TileAt(p)==Village.Tile(p)),"same coordinates in town stay as they were");
+Out(v);Check(v.Planks.SetEquals([ford,ford2])&&v.Stumps.SetEquals(cut2),"pass keeps bridge and stumps");
+// Время каждой местности идёт только при герое.
+v=Out(Village.New());Calm(v);string frozen=Local(v.Away[town]);
+for(int i=0;i<100;i++)v.Wait();
+Check(Local(v.Away[town])==frozen&&v.Local==100&&v.Turn==101,"town is frozen for a hundred turns");
+int seenLocal=v.Away[town].Local;var stood=v.Away[town].Folks.Select(n=>(n.At,n.Hp)).ToArray();
+v.Player=atSign;Check(v.Use(Regions.PassSign)&&v.Local==seenLocal&&v.Folks.Select(n=>(n.At,n.Hp)).SequenceEqual(stood),"town resumes from the same moment");
+frozen=Local(v.Away[pass]);for(int i=0;i<100;i++)v.Wait();
+Check(Local(v.Away[pass])==frozen,"pass is frozen for a hundred turns");
+v=Village.New();v.Turn=59;Out(v);int month=v.World.Month;var usual=Village.New();usual.Turn=59;usual.Wait();
+Check(v.Turn==60&&month==usual.World.Month,"calendar ticks once on crossing");
+v.Player=atSign;v.Use(Regions.PassSign);Check(v.World.Month==month&&Json(Reload(v))==Json(v),"no extra ticks on return and reload");
+// Отказы у выхода бесплатны.
+v=Village.New();v.Player=atGate;v.Wanted=true;Check(Refused(v,Village.Gate)&&v.Town&&v.Journal[^1].Contains("Стража"),"no escape from the guard");
+v=Out(Village.New());v.Player=atSign;v.Away[town].Folks[2].At=atGate;v.Use(Regions.PassSign);
+Check(v.Player!=atGate&&v.Player.Dist(atGate)==1&&v.Passable(v.Player)&&v.At(v.Player)==null,"busy entry gives nearest free cell");
+v=Out(Village.New());v.Player=atSign;var crowd=v.Away[town].Folks;
+for(int y=40;y<50;y++)for(int x=8;x<25;x++)crowd.Add(new(){Name="Толпа",Role="villager",At=new(x,y),Home=new(x,y)});
+Check(Refused(v,Regions.PassSign)&&v.Map==pass,"crowded entry refuses for free");
+// Волк на перевале живёт по местным правилам и не выходит в город.
+v=Out(Village.New());for(int i=0;i<200&&v.HP>0;i++)v.Wait();
+Check(v.HP==10&&v.Folks.Single().At==new P(11,16)&&!v.Away[town].Folks.Any(n=>n.Name=="Горный волк"),"wolf is away from the entry");
+v=Out(Village.New());bool safe=ToLog(v);Check(safe&&v.HP>=5&&v.Kills==0,$"dry trail passes a living wolf without fight, hp {v.HP}");
+// Меч: перенос, потеря и прежний герой.
+Village Armed(){var x=Calm(Village.New());x.Sword=null;x.Legal=true;return Calm(Out(x));}
+int Blades(Village x)=>(x.Sword==null?0:1)+(x.TakenBy>=0?1:0)+(x.Armed&&x.TakenBy<0?1:0);
+v=Armed();Check(v.Armed&&v.Blade==null&&v.SwordAt==null,"sword crosses with the hero");
+v.Player=fork;v.Drop();v.Player=atSign;v.Use(Regions.PassSign);
+Check(!v.Armed&&v.Blade==null&&v.SwordAt==pass&&v.Describe(fork)!="Клинок"&&v.Goal.Contains("перевал"),"sword left outside is not in town");
+v.Player=new(16,8);Check(!v.Use(fork)||!v.Armed,"no remote pickup by the same coordinates");
+v=Reload(v);Out(v);v.Player=fork+new P(0,-2);v.Player=new(15,7);Check(v.Use(fork)&&v.Armed&&Blades(v)==1,"sword waits where it was left");
+v.HP=1;v.Folks[0].Hp=5;v.Folks[0].At=new(15,8);v.Turn+=0;for(int i=0;i<3&&v.HP>0;i++)v.Wait();
+Check(v.HP==0&&v.Map==pass&&v.SwordAt==pass&&v.Graves.Count==1,"death leaves sword on the pass");
+P fell=v.Player;v=Reload(v);
+Check(v.Next(new("smith"))&&v.Town&&v.HP==10&&v.Graves.Count==0&&v.SwordAt==pass&&v.Blade==null,"new life starts in town");
+Out(v);Calm(v);
+Check(v.Graves.Contains(fell)&&v.Blade==fell&&Trek(v,p=>p.Dist(fell)==1)&&v.Use(fell)&&v.Armed&&Blades(v)==1,"heir finds grave and sword");
+v.Player=new(17,4);v.Next();
+Check(v.Town&&v.TakenBy==1&&v.SwordAt==pass&&!v.Folks.Any(n=>n.Role=="old")&&v.Goal.Contains("Прежний герой"),"former hero stays on the pass with sword");
+frozen=Local(v.Away[pass]);for(int i=0;i<30;i++)v.Wait();Check(Local(v.Away[pass])==frozen,"former hero waits outside");
+v=Reload(v);Out(v);var kin=v.Folks.Single(n=>n.Role=="old");
+Check(kin.At==new P(17,4)&&v.SwordAt==pass&&Trek(v,p=>p.Dist(kin.At)==1)&&v.Use(kin.At)&&v.Armed&&v.TakenBy<0&&Blades(v)==1,"former hero gives the sword away");
+// Сердце: потеря за воротами и возврат к колоколу.
+v=Calm(Village.New());v.Heart=null;v.World.Key.Owner=v.Id;Calm(Out(v));Check(v.Carry,"heart crosses with the hero");
+v.Player=new(17,5);v.Next();
+Check(v.Heart==new P(17,5)&&v.HeartAt==pass&&v.Relic==null&&v.Goal.Contains("Сердце")&&!v.Carry,"heart stays on the pass");
+v=Reload(v);Calm(v);Out(v);
+Check(Trek(v,p=>p.Dist(new(17,5))==1)&&v.Use(new(17,5))&&v.Carry&&Home(v)&&Trek(v,p=>p.Dist(Village.Altar)==1)&&v.Use(Village.Altar)&&v.Restored,"heart returns to the bell");
+// Сохранения 0.4 и слободы без местности.
+v=AtRiver(2);v.Use(wet[0]);v.Next();v.Stumps.Add(trees[0]);v.Turn=137;
+var trained=Master(v);v.Folks.Remove(trained);v.Folks.Add(trained);
+foreach(int version in new[]{0,1}){
+ var early=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();
+ foreach(var key in new[]{"Map","Away","Paused","SwordIn","HeartIn","Readers"})early.Remove(key);
+ if(version==0){early.Remove("Version");var list=early["Folks"]!.AsArray();list.Remove(list.First(n=>(string?)n!["Role"]=="sawyer"));}else early["Version"]=1;
+ var lifted=FromJson(early.ToJsonString());
+ Check(lifted.Upgraded&&lifted.Town&&lifted.Local==137&&lifted.Away.Count==0&&Json(lifted)==Json(v)&&!Reload(lifted).Upgraded,"old format opens in town, version "+version);
+ Out(lifted);Check(lifted.Folks.Count==1&&Reload(lifted).Folks.Count==1&&lifted.Away.Count==1,"pass is made once, version "+version);
+}
+Check(!Village.New().Upgraded,"new world needs no backup");
