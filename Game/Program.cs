@@ -133,7 +133,7 @@ class App {
  }
  static void Main(string[] args){
   if(args.Contains("--render")){
-   Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");return;
+   Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");world.Player=new(16,40);Shot("South");world.Player=new(16,47);Shot("Gate");return;
   }
   try{
    Directory.CreateDirectory(folder);
