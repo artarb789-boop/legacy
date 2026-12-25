@@ -76,10 +76,9 @@ public sealed class Village : IJsonOnDeserialized {
  [JsonIgnore] public bool Armed=>Sword==null&&TakenBy<0;
  [JsonIgnore] public bool Carry=>Heart==null&&!Restored;
  [JsonIgnore] public int Id=>World.Lives.Count-1;
- public const string Strength="strength",Carpentry="carpentry";
- [JsonIgnore] public int Room=>World.Hero.Skill==Strength?5:3;
- [JsonIgnore] public int Yield=>World.Hero.Skill==Carpentry?2:1;
- [JsonIgnore] public bool CanLearn=>HP>0&&World.Hero.Felled&&World.Hero.Skill=="";
+ [JsonIgnore] public int Room=>World.Hero.Load;
+ // Сколько древесины герой возьмёт со следующего дерева с учётом места.
+ [JsonIgnore] public int Take=>Math.Clamp(Room-World.Hero.Wood,0,World.Hero.Yield);
  [JsonIgnore] public string Goal=>HP<=0?"Enter — начать новую жизнь":Restored?"Колокол снова звучит. Попробуй сменить героя.":Carry?"Верни сердце к колоколу в деревне.":Armed?"За мостом на востоке найди сердце в руинах.":TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
  public static Village New(){
   var v=new Village();
@@ -136,7 +135,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(p==Sword)return "Клинок «Заря» · урон 4";
   if(p==Heart)return "Сердце шагохода";
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?" · древесина +"+Yield:" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
@@ -174,7 +173,7 @@ public sealed class Village : IJsonOnDeserialized {
    Origin=World.Hero.Name+" · ход "+Turn;Sword=null;
   }else if(p==Mine){
    if(Ore>0){Add("У тебя уже есть руда для обмена.");return false;}
-   Ore=1;Add("Ты добыл руду. Отнеси её на верстак кузнеца или к горну.");
+   Ore=1;Add("Ты добыл руду. Отнеси её на верстак кузнеца или к горну.");Practice(Skills.Mining);
   }else if(p==Heart){
    Heart=null;World.Key.Owner=Id;World.Key.History.Add(World.Hero.Name+" забирает сердце.");
    Add("В груди машины ещё есть тепло. Возвращайся к колоколу.");
@@ -221,27 +220,34 @@ public sealed class Village : IJsonOnDeserialized {
  bool Forge(){
   if(World.Hero.Axe){Add("Топор уже при тебе. Руда не потрачена.");return false;}
   if(Ore<1){Add("Для топора нужна 1 руда. Жила лежит на западе.");return false;}
-  Ore--;World.Hero.Axe=true;Add("Топор готов. Встань вплотную к дереву и нажми E.");return true;
+  Ore--;World.Hero.Axe=true;Add("Топор готов. Встань вплотную к дереву и нажми E.");Practice(Skills.Smithing);return true;
  }
  bool Chop(P p){
   var hero=World.Hero;
   if(Edge(p)){Add("Это край леса. Здесь рубить нельзя.");return false;}
   if(!hero.Axe){Add("Нужен топор. Его куют у горна из 1 руды.");return false;}
-  if(hero.Wood+Yield>Room){Add($"Не унести: дерево даст {Yield}, а древесины уже {hero.Wood} из {Room}.");return false;}
-  Stumps.Add(p);hero.Wood+=Yield;Add($"Дерево срублено. Древесина: {hero.Wood} из {Room}.");
-  if(!hero.Felled){hero.Felled=true;Add("Получено очко навыка. Нажми I и выбери.");}
-  return true;
+  int take=Take;
+  if(take==0){Add($"Больше не унести. Древесина: {hero.Wood} из {Room}.");return false;}
+  string less=take<hero.Yield?$" Места хватило на {take} вместо {hero.Yield}.":"";
+  Stumps.Add(p);hero.Wood+=take;Add($"Дерево срублено.{less} Древесина: {hero.Wood} из {Room}.");
+  Practice(Skills.Woodcutting);return true;
  }
  bool Lay(P p){
   var hero=World.Hero;
   if(hero.Wood<1){Add("Для настила нужна 1 древесина. Сруби дерево топором.");return false;}
-  Planks.Add(p);hero.Wood--;Add($"Настил уложен. Древесина: {hero.Wood} из {Room}.");return true;
+  bool full=hero.Wood>=Room;
+  Planks.Add(p);hero.Wood--;Add($"Настил уложен. Древесина: {hero.Wood} из {Room}.");
+  Practice(Skills.Carpentry);
+  // Атлетику учит донесённый полный груз, а не ходьба туда и обратно.
+  if(full)Practice(Skills.Athletics);
+  return true;
  }
- // Выбор навыка не занимает хода и делается один раз за жизнь.
- public bool Learn(string skill){
-  if(!CanLearn||skill is not (Strength or Carpentry))return false;
-  World.Hero.Skill=skill;
-  Add(skill==Strength?"Навык: Сила. Теперь ты уносишь 5 древесины.":"Навык: Плотницкое дело. Дерево даёт 2 древесины.");return true;
+ // Вызывается один раз за удавшееся дело.
+ void Practice(string id){
+  var info=Skills.Info(id);var p=World.Hero.Progress(id);
+  if(p.Train(info.Exp,info.Cap)==0)return;
+  string perk=info.Perks.LastOrDefault(x=>x.Level==p.Practice).Text;
+  Add($"{info.Name}: уровень {p.Practice}"+(perk==null?". K — развитие.":", "+perk+"."));
  }
  public void Wait(){if(HP>0){Waits++;Advance();}}
  public void Drop(){

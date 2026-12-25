@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Legacy;
 public sealed record Fact(int Month, int Place, string Kind, string Text);
@@ -20,7 +21,7 @@ public sealed class Town {
     public int Trust {get;set;}
     public Report?[] News {get;set;}=new Report?[3];
 }
-public sealed class Life {
+public sealed class Life : IJsonOnDeserialized {
     public string Name {get;set;}="";
     public int Place {get;set;}
     public int Money {get;set;}
@@ -29,11 +30,29 @@ public sealed class Life {
     public int Died {get;set;}=-1;
     public int[] Habits {get;set;}=new int[4];
     public int[] Learned {get;set;}=new int[3];
-    // Инструмент, древесина и навык принадлежат жизни, поэтому следующий герой начинает без них.
+    // Инструмент, древесина и навыки принадлежат жизни, поэтому следующий герой начинает без них.
     public bool Axe {get;set;}
     public int Wood {get;set;}
-    public bool Felled {get;set;}
-    public string Skill {get;set;}="";
+    public Stats Stats {get;set;}=new();
+    public Dictionary<string,Progress> Skills {get;set;}=[];
+    public int Level(string skill)=>Skills.TryGetValue(skill,out var p)?p.Practice:0;
+    public Progress Progress(string skill){
+        if(!Skills.TryGetValue(skill,out var p))Skills[skill]=p=new();
+        return p;
+    }
+    // Сколько древесины уносит герой и сколько умеет взять с одного дерева.
+    [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics)));
+    [JsonIgnore] public int Yield=>Level(Legacy.Skills.Woodcutting)>0?2:1;
+    // Разовый выбор навыка из прежней версии. После загрузки переходит в Skills, в новый JSON не пишется.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? Felled {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Skill {get;set;}
+    void IJsonOnDeserialized.OnDeserialized(){
+        void Keep(string id,int level){var p=Progress(id);p.Practice=Math.Max(p.Practice,level);p.Theory=Math.Max(p.Theory,p.Practice);}
+        if(Skill=="strength")Keep(Legacy.Skills.Athletics,2);
+        if(Skill=="carpentry")Keep(Legacy.Skills.Woodcutting,1);
+        else if(Felled==true){var wood=Legacy.Skills.Info(Legacy.Skills.Woodcutting);Progress(wood.Id).Train(wood.Exp,wood.Cap);}
+        Felled=null;Skill=null;
+    }
     public int Style=>Array.IndexOf(Habits,Habits.Max());
     public bool Peaceful=>Habits.Sum()==0 || Style==3;
 }
