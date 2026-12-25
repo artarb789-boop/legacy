@@ -737,6 +737,17 @@ v.Player=Village.New().Player;Check(Json(v)==calmWorld,"questions leave no trace
 v=Village.New();var bran=Meet(v,"smith");
 Check(Ask(v,bran,"trade") is {Deed:true,Ready:false}&&Quiet(v,bran,"trade"),"no ore, no deal");
 v.Ore=1;v.Greet(bran);Check(v.Ore==1&&!v.Legal&&Ask(v,bran,"trade")!.Ready&&v.Say(bran,"trade").spent&&v.Ore==0&&v.Legal&&v.Turn==1,"deal happens only when chosen");
+// Меч оплачивается один раз: в разговоре, быстрым действием и после загрузки.
+foreach(bool quick in new[]{false,true}){
+ v=Village.New();v.Ore=2;v.Player=new(13,14);bran=v.Folks.First(n=>n.Role=="smith");
+ Check((quick?v.Use(bran.At):v.Say(bran,"trade").spent)&&v.Ore==1&&v.Legal&&v.Paid&&v.Turn==1,"blade is paid once "+quick);
+ foreach(bool saved2 in new[]{false,true}){
+  if(saved2)v=Reload(v);
+  bran=v.Folks.First(n=>n.Role=="smith");v.Player=bran.At+new P(0,1);
+  Check(!Ask(v,bran,"trade")!.Ready&&!v.Say(bran,"trade").spent&&!v.Use(bran.At)&&v.Ore==1&&v.Turn==1&&v.Sword==Village.Table&&v.Say(bran,"blade").line.Contains("Забирай"),$"no second payment {quick} {saved2}");
+ }
+ v.Player=new(15,14);Check(v.Use(Village.Table)&&v.Armed&&v.Ore==1&&!v.Wanted&&v.Thefts==0&&!v.Paid,"paid blade is taken from the table "+quick);
+}
 v=Village.New();v.Ore=1;bran=v.Folks.First(n=>n.Role=="smith");v.Player=spotB;
 Check(v.Replies(bran).Single().Id==Village.Leave&&Quiet(v,bran,"trade"),"no deal from afar");
 // Кража на глазах: Бран отказывает до возврата, Лев принимает клинок.

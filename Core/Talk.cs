@@ -11,6 +11,10 @@ public sealed partial class Village {
  public Being? Partner(P p)=>p!=Blade&&p!=Relic&&!Spot(p,Mine)&&!Spot(p,Altar)&&At(p) is Being a&&a.Role!="wolf"?a:null;
  // Своя незакрытая кража, которую Бран видел. О тайной краже он не знает.
  [System.Text.Json.Serialization.JsonIgnore] public bool Grudge=>Folks.Concat(Away.Values.SelectMany(a=>a.Folks)).Any(a=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id&&m.Closed<0));
+ // Единственное право на покупку «Зари»: почему Бран сейчас не возьмёт руду. Пустая строка — возьмёт.
+ [System.Text.Json.Serialization.JsonIgnore] public string Unsold=>Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Legal?"Клинок уже твой. Забери его со стола.":Ore<1?"Нужна 1 руда из западной жилы.":"";
+ // Клинок оплачен, но ещё лежит на столе.
+ [System.Text.Json.Serialization.JsonIgnore] public bool Paid=>Stocked&&Legal&&Refusal=="";
  string Refusal=>Wanted?"Сначала верни клинок.":Grudge?"Бран ждёт клинок обратно.":"";
  // Первая реплика. Личное воспоминание звучит один раз за жизнь и сразу отмечается как рассказанное.
  public string Greet(Being a){
@@ -29,7 +33,7 @@ public sealed partial class Village {
   var list=new List<Reply>();if(!Near(a)){list.Add(new(Leave,"Уйти"));return list;}
   switch(a.Role){
    case "smith":
-    if(Stocked||Wanted||Grudge)list.Add(new("trade","Отдать 1 руду за клинок",true,Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Ore<1?"Нужна 1 руда из западной жилы.":""));
+    if(Stocked||Wanted||Grudge)list.Add(new("trade","Отдать 1 руду за клинок",true,Unsold));
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
     list.Add(new("shop","Торговать",false,Refusal));
     list.Add(new("blade","Что скажешь о клинке?"));
@@ -72,7 +76,7 @@ public sealed partial class Village {
   return (HP<=0?line:Near(a)?line:line+" "+a.Name+" уходит по своим делам.",true);
  }
  string Answer(Being a,string id)=>(a.Role,id) switch{
-  ("smith","blade")=>Stocked?"«Это «Заря», лучшая моя работа. Отдам за одну руду, жила к западу от кузницы».":Legal?"«С «Зарёй» всё честно. Она больше не моя».":a.Memories.LastOrDefault(m=>m.Kind=="theft"&&m.Closed<0) is Memory m?(m.Life==Id?"«Ты знаешь, где он. Верни мне или Льву».":$"«Его украли у меня на глазах. Вор — {World.Lives[m.Life].Name}, с тебя спроса нет»."):"«Стол пуст. Кто взял клинок, я не видел».",
+  ("smith","blade")=>Paid?"«С «Зарёй» всё честно, она твоя. Забирай со стола».":Stocked?"«Это «Заря», лучшая моя работа. Отдам за одну руду, жила к западу от кузницы».":Legal?"«С «Зарёй» всё честно. Она больше не моя».":a.Memories.LastOrDefault(m=>m.Kind=="theft"&&m.Closed<0) is Memory m?(m.Life==Id?"«Ты знаешь, где он. Верни мне или Льву».":$"«Его украли у меня на глазах. Вор — {World.Lives[m.Life].Name}, с тебя спроса нет»."):"«Стол пуст. Кто взял клинок, я не видел».",
   ("smith","theft")=>Quote(Story(a,a.Memories.Last(m=>m.Kind=="theft"))),
   ("smith",_)=>"«Одна руда и мой горн. Первый топор выйдет простым, а с опытом получится добротный: он берёт больше дерева».",
   ("guard","wanted")=>Wanted?"«Бран видел, как пропал клинок. Отдай его мне, и погоне конец».":"«За кражу на глазах у хозяина. Верни взятое, и розыска не будет».",
