@@ -48,7 +48,7 @@ partial class View {
   int have=hero.Count(r.Input);
   Fact("Расход",$"{Items.Info(r.Input).Name.ToLower()} {r.Cost}, при себе {have}",have>=r.Cost?Paper:Red);
   Fact("Место",r.Station=='\0'?"любое":r.Place,r.Station=='\0'||v.Beside(r.Station)?Paper:Red);
-  Fact("Инструмент",r.Tool==""?(r.Station=='\0'?"не нужен":"есть на месте"):Items.Info(r.Tool).Name.ToLower()+(hero.Count(r.Tool)>0?", при себе":", нет при себе"),r.Tool==""||hero.Count(r.Tool)>0?Paper:Red);
+  Fact("Инструмент",r.Tool==""?(r.Station=='\0'?"не нужен":"есть на месте"):Items.Info(r.Tool).Name.ToLower()+(hero.Working(r.Tool)!=null?", при себе":hero.Count(r.Tool)>0?", сломан":", нет при себе"),r.Tool==""||hero.Working(r.Tool)!=null?Paper:Red);
   Fact("Навык",Skills.Info(r.Skill).Name+", уровень "+hero.Level(r.Skill),Paper);
   Fact("Разница",r.Difference,r.Master(hero)&&(r.Best>r.Count||r.Fine>0)?Green:Paper);
   Fact("Груз",$"{Items.Places(hero.Used)} из {v.Room}"+(have>=r.Cost?$", после работы {Items.Places(r.After(hero))}":""),Paper);
