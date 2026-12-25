@@ -1,0 +1,131 @@
+using Legacy;
+using System.Reflection;
+partial class View {
+ public const int W=1280,H=800;
+ public int[] Pixels=new int[W*H];
+ const int Paper=0xede6cc,Muted=0x9baead,Gold=0xe9b661,Green=0x90d4b3,Red=0xf28b67,Ink=0x111b21,Edge=0x334549;
+ readonly Dictionary<(int,char),(int,byte[])> letters=new();
+ public View(){
+  var asm=Assembly.GetExecutingAssembly();
+  using var r=new BinaryReader(asm.GetManifestResourceStream(asm.GetManifestResourceNames().Single(x=>x.EndsWith("fonts.bin")))!);
+  while(r.BaseStream.Position<r.BaseStream.Length){int s=r.ReadUInt16();char c=(char)r.ReadUInt16();letters[(s,c)]=(r.ReadByte(),r.ReadBytes(1296));}
+ }
+ static int Mix(int a,int b,int v)=>((((a&0xff00ff)*(256-v)+(b&0xff00ff)*v)>>8)&0xff00ff)|((((a&65280)*(256-v)+(b&65280)*v)>>8)&65280);
+ void R(int x,int y,int w,int h,int c){
+  int l=Math.Max(0,x),n=Math.Min(W,x+w)-l;if(n<=0)return;
+  for(int j=Math.Max(0,y);j<Math.Min(H,y+h);j++)Array.Fill(Pixels,c,j*W+l,n);
+ }
+ void Frame(int x,int y,int w,int h,int c){R(x,y,w,2,c);R(x,y+h-2,w,2,c);R(x,y,2,h,c);R(x+w-2,y,2,h,c);}
+ int Text(int x,int y,string str,int sz=16,int c=Paper,int width=1300,bool draw=true){
+  int a=x;
+  foreach(char ch in str){
+   if(!letters.TryGetValue((sz,ch),out var f))continue;
+   if(x+f.Item1>a+width)break;
+   if(draw&&x>=0&&x+35<W&&y>=0&&y+35<H){
+    for(int j=0;j<sz+8;j++)for(int i=0;i<f.Item1+1;i++){
+     int t=f.Item2[36*j+i]; if(t==0)continue;int k=(y+j)*W+x+i;Pixels[k]=Mix(Pixels[k],c,t);
+    }
+   }
+   x+=f.Item1;
+  }
+  return x-a;
+ }
+ int Wrap(int x,int y,string s,int width,int sz,int c){
+  string line="";
+  foreach(string word in s.Split(' ')){
+   string next=line.Length==0?word:line+" "+word;
+   if(Text(0,0,next,sz,draw:false)>width){Text(x,y,line,sz,c);y+=sz+5;line=word;}else line=next;
+  }
+  Text(x,y,line,sz,c);return y+sz+5;
+ }
+ int X,Y;
+ public P? Pick(int x,int y)=>x>=0&&x<960&&y>=64&&y<704?new(X+x/40,Y+(y-64)/40):null;
+ void Tag(int x,int y,string s,int color){
+  int w=Text(0,0,s,14,draw:false);
+  if(x-w/2<=5||x+w/2>950||y<64||y>675)return;
+  R(x-w/2-6,y,w+12,21,Ink);Text(x-w/2,y+1,s,14,color);
+ }
+ public void Draw(Village v,int tick,P? hover,string popup){
+  var p=v.Player;X=Math.Clamp(p.X-11,0,Village.W-24);Y=Math.Clamp(p.Y-8,0,Village.H-16);
+  int SX(P q)=>(q.X-X)*40;int SY(P q)=>(q.Y-Y)*40+64;
+  Array.Fill(Pixels,Ink);
+  for(int j=0;j<16;j++)for(int i=0;i<24;i++){
+   P q=new(i+X,j+Y);int x=i*40,y=64+j*40;
+   Tile(x,y,q,tick);
+  }
+  for(int j=0;j<16;j++)for(int i=0;i<24;i++){
+   P q=new(i+X,j+Y);int x=i*40,y=64+j*40;Props(q,x,y);
+   if(v.Graves.Contains(q))Stamp(x,y,15);
+   if(q==v.Sword){
+    for(int k=0;k<19;k++){R(x+9+k,y+26-k,6,6,0x142025);R(x+10+k,y+27-k,4,4,k<5?Gold:0xe6f8f3);}
+    for(int k=0;k<12;k++)R(x+8+k,y+18+k,3,3,Gold);
+   }
+   if(q==v.Heart||q==Village.Altar&&v.Restored){R(x+14,y+8,12,22,0x58dbc5);R(x+10,y+13,20,12,Green);R(x+17,y+11,5,14,Paper);}
+   if(q==hover)Frame(x,y,40,40,q.Dist(p)<=1?Gold:Muted);
+  }
+  foreach(var n in v.Folks.Where(n=>n.Hp>0))Sprite(SX(n.At),SY(n.At),n.Role,tick);
+  if(v.HP>0)Sprite(SX(p),SY(p),"me",tick);
+  for(int j=0;j<16;j++)for(int i=0;i<24;i++){
+   P q=new(i+X,j+Y);
+   int a=Math.Clamp((q.Dist(p)-6)*11,0,140);
+   if(a>0)for(int y=SY(q);y<SY(q)+40;y++)for(int x=SX(q);x<SX(q)+40;x++)Pixels[y*W+x]=Mix(Pixels[y*W+x],Ink,a);
+  }
+  void Mark(P q,string s,int col=Gold){if(q!=p)Tag(SX(q)+20,SY(q)-35,s,col);}
+  if(v.Sword is P sw)Mark(sw,"Заря");
+  if(v.Heart is P he)Mark(he,"Сердце",Green);
+  Mark(Village.Mine,"Руда");Mark(Village.Altar,"Колокол",Green);
+  foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
+  R(0,0,W,64,Ink);R(960,0,320,H,Ink);R(0,704,960,96,Ink);
+  R(0,62,W,2,Edge);R(960,64,2,736,Edge);
+  Text(24,13,"Н А С Л Е Д И Е",26,Gold);Text(315,21,"СОЛЬ-ДОЛ    /    ЖЕЛЕЗНЫЙ ТРАКТ",16,Muted);
+  Text(753,20,$"Ход {v.Turn}   ·   Жизнь {v.Id+1}",16);
+  Text(984,20,"M   Карта       F1   Помощь",16,Green);
+  Text(984,82,v.World.Hero.Name,26);Text(1150,90,$"{v.HP} / 10",18,Red);
+  for(int i=0;i<10;i++)R(985+i*26,126,23,10,i<v.HP?0xe57c58:Edge);
+  Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":"СТРАННИК",14,v.Wanted?Red:Green);
+  Text(984,191,"ПРИ СЕБЕ",14,Gold);
+  Text(984,218,v.Armed?"Заря     ·     урон 4":"Кулаки     ·     урон 1",18);
+  Text(984,245,v.Carry?"Сердце шагохода":v.Ore>0?"Железная руда":"Сумка пуста",16,Muted);
+  R(984,282,266,1,Edge);Text(984,300,"ЦЕЛЬ",14,Gold);Wrap(984,327,v.Goal,258,18,Paper);
+  R(984,418,266,1,Edge);Text(984,434,"СОБЫТИЯ",14,Gold);
+  int ylog=464;
+  foreach(string msg in v.Journal.AsEnumerable().Reverse().Take(4)){
+   if(ylog>672)break;
+   ylog=Wrap(984,ylog,msg,260,16,ylog==464?Paper:Muted)+9;
+  }
+  R(980,742,290,50,Ink);Text(984,755,"I   Вещи     L   Смена героя",16,Gold);
+  var sel=hover??v.Nearby();
+  string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null)?"   ·   "+v.Verb(h):""):"Осмотрись. Подойди к предмету вплотную.";
+  Text(23,717,hint,18,Paper,918);
+  Text(23,757,"WASD   Идти      E   "+(v.Nearby() is P q2?v.Verb(q2):"Действие")+"      Пробел   Ждать      G   Бросить меч      Esc   Меню",16,Green,920);
+  if(popup!=""||v.HP==0)Overlay(v,v.HP==0?"dead":popup);
+ }
+ void Overlay(Village v,string kind){
+  for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
+  R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
+  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  Text(283,119,title,26,Gold);
+  if(kind=="map"){
+   for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
+    var q=new P(x,y);
+    int c=Village.Tile(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,_=>0x506349};
+    if(q==v.Sword||q==Village.Mine)c=Gold;
+    if(q==Village.Altar||q==v.Heart)c=0x45ffee;
+    if(v.At(q)?.Role=="old")c=0xff81fc;
+    R(280+x*12,185+y*12,12,12,c);
+   }
+   Frame(276+v.Player.X*12,181+v.Player.Y*12,20,20,0xffffff);
+   Text(280,618,"Белый — ты   ·   Золото — руда и меч   ·   Бирюза — сердце и колокол",16);
+  }else{
+   string[] lines=kind switch{
+    "dead"=>["Мир сохранит следы твоей жизни.","Вещи остались на земле. Могила отмечена крестом.","Enter   Начать следующую жизнь     Esc   Выйти"],
+    "reset"=>["Мир будет сохранён в резервной копии.","Enter   Создать новую деревню"],
+    "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
+    "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Сменить героя"],
+    "bag"=>["Последний владелец клинка",v.Origin,v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте.",$"Руда: {v.Ore}     Волков убито: {v.Kills}     Замечено краж: {v.Thefts}",$"Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)],
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+   int y=185;foreach(var l in lines)y=Wrap(284,y,l,705,18,Paper)+19;
+  }
+  if(kind!="dead")Text(284,656,"Esc   Назад",16,Green);
+ }
+}

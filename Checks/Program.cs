@@ -1,0 +1,67 @@
+using Legacy;
+void Check(bool x,string msg){if(!x)throw new Exception(msg);Console.WriteLine("OK · "+msg);}
+var a=World.New(17,3,0);
+var b=World.Load(a.Save());
+a.Attack(0); b.Attack(0,false);
+Check(a.Here.Guard==-1 && a.Towns[1].News[0]==null,"no instant defence or omniscient towns");
+a.Tick(); b.Tick();
+Check(a.Here.Guard==0 && b.Here.Guard==-1 && b.Towns.All(t=>t.News[0]==null),"witness vs no witness");
+Check(a.Towns[1].News[0]?.Confidence==1 && a.Towns[2].News[0]==null,"one hop only");
+var money=a.Hero.Money;a.Attack(0);Check(a.Hero.Money==money,"counter stops repeated raid");
+a.Tick();a.Tick();a.Tick();
+Check(a.Towns[1].Guard==0 && a.Towns[2].Guard==-1,"reliable report travels and weakens");
+for(int i=0;i<25;i++)a.Tick();
+Check(a.Towns.All(t=>t.Guard<0),"forgetting");
+var c=World.New(12,3,0); c.Here.Iron=0;c.Attack(1);c.Tick();
+Check(c.Here.Guard<0,"defence requires ore");
+c.Work();Check(c.Here.Guard==1,"iron supplied by player");
+var d=World.New(43,3,0);d.Travel(d.Key.Place);d.Search();d.Work();d.Retire("Эйра",4);
+Check(d.Lives[0].Habits[3]==2 && d.Key.Owner==0 && d.Hero.Money==0,"former smith works, owns relic, no wallet inheritance");
+d.Work();Check(d.Meet(0) && d.Hero.Learned[2]==2,"paid lesson from previous self");
+var e=World.Load(d.Save());
+for(int i=0;i<730;i++){d.Tick();e.Tick();}
+Check(d.Save()==e.Save(),"identical timeline after reload");
+Check(d.Key.Owner<0 && d.Search() && d.Key.History.Count==4,"rediscovery after death and provenance");
+var f=World.New(99,3,0);f.Attack(1);f.Retire("Лин",4);
+Check(f.Lives[0].Place!=0 && f.Here.Guard==1,"former raider reacts to local defence");
+var g=World.New(98,3,0,0);var h=World.New(98,3,0,6);
+for(int i=0;i<23;i++){g.Tick();h.Tick();}
+Check(g.Towns[8].LastMonth==12 && h.Towns[8].LastMonth==23,"far economy sleeps");
+for(int i=0;i<9;i++){g.Settle(i);h.Settle(i);}
+g.Radius=6;Check(g.Save()==h.Save(),"lazy and eager settlement equivalent");
+long months=0;
+for(int n=0;n<100;n++){
+ var w=World.New(n,2+n%9,300,n%3);
+ for(int i=0;i<12;i++){
+  w.Work();w.Attack(i%3);w.Retire("Жизнь "+i,40);
+ }
+ months+=w.Month;
+ if(w.Towns.Any(t=>t.Iron<0 || t.Wealth<0 || t.Population<1) || w.Lives.Any(l=>l.Money<0))throw new Exception("bad state "+n);
+}
+Check(true,$"100 worlds · {months} months · 1200 retirements");
+var v=Village.New();
+void Go(int index,int n){for(int i=0;i<n;i++)if(!v.Step(Village.Dir[index]))throw new Exception("blocked at "+v.Player+" toward "+index+" hp="+v.HP);}
+Go(0,4);Go(1,1);v.Use(Village.Table);
+Check(v.Armed&&v.Wanted&&v.Thefts==1,"witness sees theft");
+for(int i=0;i<30&&v.HP>0;i++)v.Wait();
+Check(v.HP==0&&v.Sword==v.Player&&v.Graves.Count==1,"death leaves sword");
+v.Next();
+Check(!v.Armed&&v.Id==1&&!v.Wanted&&v.World.Lives[0].Died>=0,"new life");
+v=Village.New();Go(1,10);Go(3,2);v.Use(Village.Mine);Go(0,2);Go(2,9);Go(0,4);v.Use(Village.Table);
+Check(v.Armed&&!v.Wanted,"ore trade from spawn");
+v.Next();var former=v.Folks.Single(x=>x.Role=="old");
+v.Player=former.At+Village.Dir[3];v.Use(former.At);Check(v.Armed&&v.TakenBy<0,"former hero passes blade");
+v=Village.New();v.Player=new(15,14);v.Ore=1;v.Use(Village.Table);Go(3,4);
+for(int i=0;i<55&&v.Player.X<42;i++)v.Step(Village.Dir[2]);
+Check(v.Player.X==42&&v.HP>0,"crossing and wolf combat");
+Go(0,1);v.Use(Village.Ruins);Go(3,1);
+for(int i=0;i<40&&v.Player.X>20;i++)v.Step(Village.Dir[1]);
+Go(3,1);v.Use(Village.Altar);
+Check(v.Restored,"return heart to village");
+var saved=System.Text.Json.JsonSerializer.Serialize(v);
+var again=System.Text.Json.JsonSerializer.Deserialize<Village>(saved)!;
+Check(again.Player==v.Player&&again.Restored&&again.Armed&&again.Turn==v.Turn,"restore village");
+v=Village.New();v.Player=new(15,14);
+for(int j=0;j<51;j++)v.Wait();
+v.Use(Village.Table);
+Check(v.Armed&&!v.Wanted,"unseen theft");

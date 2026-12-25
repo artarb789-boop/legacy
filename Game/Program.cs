@@ -1,0 +1,124 @@
+using Legacy;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+class App {
+ const string U="user32.dll";
+ [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate nint Proc(nint h,uint m,nint w,nint l);
+ [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Cls{
+  public uint style; public Proc proc;public int clsExtra,winExtra;
+  public nint instance,icon,cursor,brush,menu;public string name;
+ }
+ struct Rect{public int l,t,r,b;}
+ struct Msg{public nint h;public uint msg;public nint w,l;public uint time;public int x,y;public uint priv;}
+ [DllImport(U)]static extern bool SetProcessDPIAware();
+ [DllImport(U)]static extern int GetSystemMetrics(int n);
+ [DllImport(U)]static extern nint LoadCursorW(nint h,nint res);
+ [DllImport(U)]static extern ushort RegisterClassW(ref Cls c);
+ [DllImport("kernel32.dll")]static extern nint GetModuleHandleW(nint name);
+ [DllImport(U,CharSet=CharSet.Unicode,ExactSpelling=true)]static extern nint CreateWindowExW(uint style,string cls,string title,uint s,int x,int y,int width,int height,nint p,nint menu,nint h,nint arg);
+ [DllImport(U)]static extern nint DefWindowProcW(nint h,uint m,nint w,nint l);
+ [DllImport(U)]static extern int GetMessageW(out Msg m,nint h,uint low,uint high);
+ [DllImport(U)]static extern nint DispatchMessageW(ref Msg m);
+ [DllImport(U)]static extern nint SetTimer(nint h,nint id,uint ms,nint callback);
+ [DllImport(U)]static extern bool InvalidateRect(nint h,nint rect,bool erase);
+ [DllImport(U)]static extern bool GetClientRect(nint h,out Rect r);
+ [DllImport(U)]static extern nint BeginPaint(nint h,nint ps);
+ [DllImport(U)]static extern bool EndPaint(nint h,nint ps);
+ [DllImport(U)]static extern void PostQuitMessage(int code);
+ [DllImport(U,CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int MessageBoxW(nint h,string s,string caption,uint flags);
+ [DllImport("gdi32.dll")]static extern int StretchDIBits(nint dc,int x,int y,int w,int h,int sx,int sy,int sw,int sh,int[] data,int[] info,uint usage,uint op);
+ static readonly Proc Handler=Handle;
+ static readonly View view=new();
+ static Village world=Village.New();
+ static string overlay="";
+ static int tick;
+ static P? hover;
+ static bool failed;
+ static long lastKey;
+ static readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LegacySim","03");
+ static readonly string file=Path.Combine(folder,"village.json");
+ static void Save(){
+  File.WriteAllText(file+".tmp",JsonSerializer.Serialize(world));File.Move(file+".tmp",file,true);
+ }
+ static void Key(int k){
+  if(world.HP==0){if(k==13){world.Next();Save();}else if(k==27)PostQuitMessage(0);return;}
+  if(k==27){overlay=overlay==""?"menu":"";return;}
+  if(k==113&&overlay=="menu"){overlay="reset";return;}
+  if(k==13&&overlay=="reset"){
+   if(File.Exists(file))File.Copy(file,Path.Combine(folder,"backup-"+DateTime.Now.Ticks+".json"));
+   world=Village.New();overlay="";Save();return;
+  }
+  if(k==112){overlay=overlay=="help"?"":"help";return;}
+  if(overlay!=""){
+   if(k==13&&overlay=="life"){world.Next();Save();}
+   if(k==13&&overlay=="menu"){Save();PostQuitMessage(0);}
+   overlay="";return;
+  }
+  hover=null;int turn=world.Turn;
+  switch(k){
+   case 87:case 38:world.Step(Village.Dir[0]);break;
+   case 65:case 37:world.Step(Village.Dir[1]);break;
+   case 68:case 39:world.Step(Village.Dir[2]);break;
+   case 83:case 40:world.Step(Village.Dir[3]);break;
+   case 32:world.Wait();break;
+   case 69:if(world.Nearby() is P p)world.Use(p);else world.Add("Нужно встать вплотную, по прямой.");break;
+   case 71:world.Drop();break;
+   case 77:overlay="map";break;
+   case 73:overlay="bag";break;
+   case 76:overlay="life";break;
+  }
+  if(turn!=world.Turn)Save();
+ }
+ static nint Handle(nint h,uint m,nint w,nint l){
+  try{
+   switch(m){
+    case 2:PostQuitMessage(0);return 0;
+    case 20:return 1;
+    case 275:tick++;InvalidateRect(h,0,false);return 0;
+    case 256:
+     if((((long)l>>30)&1)==0 || ((int)w is 87 or 65 or 83 or 68 or 37 or 38 or 39 or 40 or 32)&&overlay==""&&Environment.TickCount64-lastKey>=116){
+      lastKey=Environment.TickCount64;Key((int)w);
+     }
+     InvalidateRect(h,0,false);return 0;
+    case 512:case 513:
+     GetClientRect(h,out var r);
+     hover=view.Pick((int)(l&65535)*1280/Math.Max(1,r.r),(int)((l>>16)&65535)*800/Math.Max(1,r.b));
+     if(m==513&&hover is P p&&overlay==""&&world.Use(p))Save();
+     return 0;
+    case 15:
+     var ps=Marshal.AllocHGlobal(128);var dc=BeginPaint(h,ps);
+     try{
+      GetClientRect(h,out var size);
+      view.Draw(world,tick,hover,overlay);
+      StretchDIBits(dc,0,0,size.r,size.b,0,0,1280,800,view.Pixels,[40,1280,-800,2097153,0,0,0,0,0,0],0,0x00CC0020);
+     }finally{EndPaint(h,ps);Marshal.FreeHGlobal(ps);}
+     return 0;
+   }
+   return DefWindowProcW(h,m,w,l);
+  }catch(Exception ex){Fail(ex);PostQuitMessage(1);return 0;}
+ }
+ static void Fail(Exception e){if(failed)return;failed=true;MessageBoxW(0,e.ToString(),"Наследие",16);}
+ static void Shot(string name){
+  view.Draw(world,1,null,overlay);
+  using var f=File.Create(name+".ppm");f.Write("P6\n1280 800\n255\n"u8);
+  foreach(int c in view.Pixels){f.WriteByte((byte)(c>>16));f.WriteByte((byte)(c>>8));f.WriteByte((byte)c);}
+ }
+ static void Main(string[] args){
+  if(args.Contains("--render")){
+   Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");return;
+  }
+  try{
+   Directory.CreateDirectory(folder);
+   if(File.Exists(file))world=JsonSerializer.Deserialize<Village>(File.ReadAllText(file))??throw new InvalidDataException();
+   SetProcessDPIAware();
+   var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage03",cursor=LoadCursorW(0,32512)};
+   if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
+   int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.3",0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   if(hwnd==0)throw new Exception("Window creation failed");
+   SetTimer(hwnd,1,80,0);
+   while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);
+  }catch(Exception ex){Fail(ex);}
+ }
+}

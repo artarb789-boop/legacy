@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+<TargetFramework>net8.0</TargetFramework><OutputType>WinExe</OutputType>
+<AssemblyName>Legacy</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+</PropertyGroup><ItemGroup><ProjectReference Include="../Core/Core.csproj"/><EmbeddedResource Include="fonts.bin"/><EmbeddedResource Include="art.bin" LogicalName="Legacy.art.bin"/></ItemGroup></Project>
