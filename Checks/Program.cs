@@ -829,3 +829,7 @@ v=Village.New();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);saws=Meet(v,
 v.World.Hero.Money=100;Meet(v,"sawyer");v.Deal(saws,true,Items.Board,0,6);v=Reload(Reload(v));Check(Zhdan(v).Shop!.Count(Items.Board,0)==0&&Json(Reload(v))==Json(v),"empty shelf stays empty after reload");
 var closedShop=System.Text.Json.Nodes.JsonNode.Parse(Before(Village.New()))!.AsObject();foreach(var n in closedShop["Folks"]!.AsArray())n!.AsObject().Remove("Shop");
 v=FromJson(closedShop.ToJsonString());Check(Bran(v).Shop is {Money:20}&&Zhdan(v).Shop!.Count(Items.Board,0)==6,"old world opens its shops once");
+// Урок не превращается в рассказ о краже меча.
+v=Village.New();var tutor=v.Folks.First(n=>n.Role=="sawyer");v.Player=tutor.At+new P(0,1);v.Say(tutor,"lesson");v.Player=tutor.At+new P(0,1);
+Check(v.Greet(tutor).Contains("увереннее")&&!v.Greet(tutor).Contains("краж"),"pupil is greeted as a pupil");
+v.Next();v.Player=tutor.At+new P(0,1);Check(v.Greet(tutor).Contains("Дерево счёт любит"),"heir is not told about a theft that never was");

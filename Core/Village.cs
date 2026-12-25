@@ -18,9 +18,10 @@ public sealed class Being {
  public void Close(string kind,int life,int turn){
   if(Memories.LastOrDefault(m=>m.Kind==kind&&m.Life==life) is Memory m){m.Closed=turn;m.Heard.Clear();}
  }
+ // Урок — не история для рассказа: о нём говорит обычное приветствие мастера.
  // Только последнее событие и один раз на жизнь. Поступок самого собеседника всегда новее чужих: его жизнь последняя.
  public Memory? Recall(int listener){
-  if(Memories.LastOrDefault() is not Memory m||m.Heard.Contains(listener))return null;
+  if(Memories.LastOrDefault(m=>m.Kind!="lesson") is not Memory m||m.Heard.Contains(listener))return null;
   m.Heard.Add(listener);return m;
  }
 }
