@@ -21,10 +21,12 @@ partial class View {
   else if(v.Spot(q,Village.Mine)){if(v.World.Hero.Fits(Items.Ore)==0)why="Для руды нет места.";}
   else if(v.Spot(q,Village.Altar)){if(!v.Carry)label="";}
   else if(v.At(q) is Being a){
-   if(a.Role=="smith"&&v.Ore>0&&v.Sword==Village.Table)label="Отдать 1 руду за меч";
+   if(a.Role=="smith"&&v.Ore>0&&v.Sword==Village.Table&&v.Town&&!v.Wanted&&!v.Grudge)label="Отдать 1 руду за меч";
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
    if(a.Role=="old"&&v.TakenBy==a.Old)label="Поговорить и получить меч";
    if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";
+   if(a.Role is "villager" or "guide"&&v.HP<10)label="Перевязать раны";
+   if(label=="Говорить")label="";
   }else if(v.Piles(q).Any()||v.Graves.Contains(q))label="";
   else switch(v.TileAt(q)){
    case 'T': if(v.Rim(q))why="Деревья на границе рубить нельзя.";
@@ -45,7 +47,9 @@ partial class View {
   var (label,why)=Option(v,q);var list=new List<Row>();
   var loot=v.Piles(q).Take(4).SelectMany(s=>Lift(v,s).Select(a=>a with{Title=a.Title+" · "+s.Title.ToLower()})).Take(6).ToList();
   char station=v.TileAt(q) is 'F' or 'W'&&v.At(q)==null?v.TileAt(q):'\0';
-  if(label!=""||loot.Count==0&&station=='\0')list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  var who=v.Partner(q);
+  if(label!=""||loot.Count==0&&station=='\0'&&who==null)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
   if(station!='\0')list.Add(new("Изготовить","0 ходов","",x=>{OpenCraft(x,station);Request="craft";return false;}));
   list.AddRange(loot);
   list.Add(new("Осмотреть","0 ходов","",x=>{Inspect(x,q);return false;}));return list;

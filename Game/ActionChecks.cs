@@ -51,6 +51,14 @@ static class ActionChecks {
   // Дубинка в окне вещей: первое действие — взять в руку.
   v=Village.New();v.World.Hero.Give(Items.Club,1);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.Damage==2);
   u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.Damage==1&&v.World.Hero.Count(Items.Club)==1);
+  // Разговор: меню сохраняет быстрое действие, расспросы бесплатны, дело стоит ход.
+  v=Village.New();v.Ore=1;var smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);
+  u.OpenActions(smith.At,400,300,v);u.Cycle();Check(!u.Choose(v)&&u.Request=="talk"&&v.Turn==0&&v.Ore==1&&u.Partner==smith);u.Request="";
+  Check(u.TalkKey(v,50)==(false,false)&&u.TalkKey(v,40)==(false,false)&&u.TalkKey(v,13)==(false,false)&&u.TalkKey(v,57)==(false,false)&&v.Turn==0&&v.Ore==1);
+  Check(u.TalkKey(v,27)==(false,true)&&u.TalkClick(v,10,10,false)==(false,true)&&u.TalkClick(v,300,400,true)==(false,false)&&v.Ore==1);
+  Check(u.TalkClick(v,300,400,false)==(true,false)&&v.Ore==0&&v.Legal&&v.Turn==1);
+  u.OpenTalk(v,smith);u.TalkKey(v,38);Check(u.TalkKey(v,13)==(false,true));
+  v=Village.New();v.Ore=1;smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);u.OpenActions(smith.At,400,300,v);Check(u.Choose(v)&&v.Legal&&v.Turn==1);
   Console.WriteLine("PASS actions");
  }
 }
