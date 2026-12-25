@@ -221,7 +221,7 @@ Check(v.Player==new P(12,11)&&v.Use(forge)&&v.World.Hero.Axe&&v.Ore==0&&v.Turn==
 v.Ore=1;Check(Refused(v,forge),"second axe costs nothing");
 v.Player=new(15,14);v.Use(Village.Table);
 Check(v.Armed&&v.Legal&&v.World.Hero.Axe,"ore still trades for sword beside axe");
-v=Village.New();v.Player=new(6,20);Check(v.Use(Village.Mine)&&!v.Use(Village.Mine),"one ore at a time");v.Ore=0;Check(v.Use(Village.Mine),"mine stays after ore is spent");
+v=Village.New();v.Player=new(6,20);Check(v.Use(Village.Mine)&&v.Use(Village.Mine)&&v.Use(Village.Mine)&&v.Ore==3&&Refused(v,Village.Mine),"ore fills three places");v.Ore=0;Check(v.Use(Village.Mine),"mine stays after ore is spent");
 v=Smithed();var edge=new P(0,17);v.Player=new(1,17);
 Check(Refused(v,edge)&&v.TileAt(edge)=='T',"map edge cannot be cut");
 v.Player=new(16,18);var far=trees.First(p=>p.Dist(v.Player)>1);int still=v.Turn;
@@ -256,7 +256,7 @@ foreach(bool cut in new[]{false,true}){
  Check((beast.At==gap)==cut,cut?"NPC path uses stump":"NPC path avoids tree");
 }
 var plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(Smithed()))!.AsObject();plainOld.Remove("Stumps");
-foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Axe","Wood","Skills","Stats"})life!.AsObject().Remove(key);
+foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Axe","Wood","Items","Skills","Stats"})life!.AsObject().Remove(key);
 v=FromJson(plainOld.ToJsonString());
 Check(v.Stumps.Count==0&&v.World.Hero is {Axe:false,Wood:0,Skills.Count:0,Load:3,Stats.Strength:8},"save before axe loads empty");
 // Переправа из настила.
@@ -326,7 +326,7 @@ v=FromJson(plainOld.ToJsonString());Check(v.Planks.Count==0&&wet.All(p=>v.TileAt
 // Развитие через практику.
 string Grown(Village x)=>System.Text.Json.JsonSerializer.Serialize(x.World.Hero.Skills);
 v=AtRiver(0);string calm=Grown(v);
-v.Use(wet[0]);v.Use(wet[1]);v.Wait();v.Describe(wet[0]);v.Nearby();v.Step(new(-1,0));v.Ore=1;v.Player=new(12,11);v.Use(forge);v.Player=new(6,20);v.Use(Village.Mine);v=Reload(v);
+v.Use(wet[0]);v.Use(wet[1]);v.Wait();v.Describe(wet[0]);v.Nearby();v.Step(new(-1,0));v.Ore=v.Room;v.Player=new(12,11);v.Use(forge);v.Player=new(6,20);v.Use(Village.Mine);v=Reload(v);
 Check(Grown(v)==calm,"refusal, look, wait, walk and reload teach nothing");
 v=AtRiver(3);v.Use(wet[0]);
 Check(v.World.Hero.Skills.Keys.ToHashSet().SetEquals([Skills.Smithing,Skills.Carpentry,Skills.Athletics])&&v.World.Hero.Skills[Skills.Carpentry].Exp==4,"skills grow apart");
@@ -584,3 +584,69 @@ foreach(bool away in new[]{false,true}){
  if(away)Calm(Out(freed));
  Check(Clearway(freed),"repaired save has a way home, away "+away);
 }
+// Инвентарь и вещи на земле.
+int Total(Village x,string id)=>x.World.Lives.Sum(l=>l.Count(id))+x.Ground.Concat(x.Away.Values.SelectMany(a=>a.Ground)).Where(s=>s.Id==id).Sum(s=>s.Count);
+int Here(Village x,P p,string id)=>x.Piles(p).Where(s=>s.Id==id).Sum(s=>s.Count);
+bool Free(Village x,Func<bool> act){string was=Json(x);var lines=x.Journal.ToList();bool did=act();var log=x.Journal;x.Journal=lines;bool same=Json(x)==was;x.Journal=log;return !did&&same;}
+P spotA=new(16,24),spotB=new(16,25);
+v=Village.New();v.Player=spotA;v.Ore=3;still=v.Turn;
+Check(v.PutDown(Items.Ore,0,1)&&v.Turn==still+1&&v.Ore==2&&Here(v,spotA,Items.Ore)==1&&v.PutDown(Items.Ore,0,2)&&v.Ore==0&&v.Ground.Count==1&&Here(v,spotA,Items.Ore)==3,"put one, then the rest into one pile");
+Check(Free(v,()=>v.PutDown(Items.Ore,0,1))&&Free(v,()=>v.PutDown(Items.Wood,0,0))&&Free(v,()=>v.PickUp(spotA,Items.Wood,0,1))&&Free(v,()=>v.PickUp(spotA,Items.Ore,1,1))&&Free(v,()=>v.PickUp(spotA,Items.Ore,0,-1)),"wrong transfers change nothing");
+Check(v.Passable(spotA)&&v.Step(new(0,1))&&v.PickUp(spotA,Items.Ore,0,1)&&v.Ore==1&&v.Player==spotB,"pile is walkable, one unit from beside");
+Check(v.Step(new(0,1))&&Free(v,()=>v.PickUp(spotA,Items.Ore,0,1)),"no pickup from afar");
+v.Player=spotA;v.World.Hero.Wood=1;v.PutDown(Items.Wood,0,1);
+Check(v.Piles(spotA).Count()==2&&v.Describe(spotB)!=v.Describe(spotA),"two kinds share a cell");
+v.World.Hero.Wood=1;Check(v.World.Hero.Fits(Items.Ore)==1&&v.PickUp(spotA,Items.Ore,0,9)&&v.Ore==2&&Here(v,spotA,Items.Ore)==1&&Free(v,()=>v.PickUp(spotA,Items.Ore,0,1)),"part of a pile fits, full bag refuses");
+v.World.Hero.Wood=0;v.Ore=0;v.Player=new(16,23);Check(v.Nearby()==spotA&&v.Verb(spotA).StartsWith("Подобрать")&&v.Use(spotA)&&v.Ore==1&&v.Use(spotA)&&v.World.Hero.Wood==1&&v.Ground.Count==0,"E takes piles one by one");
+// Вещи под ногами не закрывают прежние действия.
+v=Smithed();v.Ore=1;v.PutDown(Items.Ore,0,1);Near(v,trees[0]);P by=v.Player;v.Ore=1;v.PutDown(Items.Ore,0,1);
+Check(v.Nearby()==trees[0]&&v.Use(trees[0]),"tree beside a pile is still cut by E");
+v=Village.New();v.Player=new(6,20);v.Ore=1;v.PutDown(Items.Ore,0,1);Check(v.Nearby()==Village.Mine&&v.Use(Village.Mine)&&v.Ore==1,"mine beside a pile still works");
+// Топор: пояс, второй топор и передача через землю.
+v=Smithed();Check(v.World.Hero.Used==0&&v.World.Hero.Fits(Items.Wood)==3,"belt axe takes no room");
+v.World.Hero.Give(Items.Axe,1);Check(v.World.Hero.Used==2&&v.World.Hero.Fits(Items.Wood)==2&&v.World.Hero.Fits(Items.Axe)==2,"second axe takes a place");
+v.World.Hero.Wood=2;v.Player=spotA;v.PutDown(Items.Axe,0,2);Check(!v.World.Hero.Axe&&v.World.Hero.Fits(Items.Axe)==2&&v.Next(),"both axes left for the heir");
+v.Player=new(16,23);Check(v.At(spotA)?.Role=="old"&&v.PickUp(spotA,Items.Axe,0,1)&&v.World.Hero.Axe&&v.World.Lives[0] is {Axe:false,Wood:2}&&Total(v,Items.Axe)==2,"heir takes the axe, former life keeps wood");
+// Меч и клад на одной клетке.
+v=Village.New();v.Sword=null;v.Legal=true;v.Player=spotA;v.Ore=1;v.PutDown(Items.Ore,0,1);v.Drop();
+Check(v.Use(spotA)&&v.Armed&&v.Ore==0&&v.Use(spotA)&&v.Ore==1&&Blades(v)==1,"blade is taken before the pile and stays single");
+// Гибель: вещи и деньги у могилы. Добровольная смена: у прежнего героя.
+v=Smithed();v.Ore=1;v.World.Hero.Wood=2;v.World.Hero.Money=7;v.HP=1;v.Folks[1].At=new(16,18);v.Player=new(16,19);v.Wanted=true;v.Wait();
+Check(v.HP==0&&v.World.Hero is {Items.Count:0,Money:0}&&v.Piles(new(16,19)).Count()==4&&Free(v,()=>v.PickUp(new(16,19),Items.Ore,0,1)),"death leaves everything on the spot");
+v=Reload(v);v.Next();v.Player=new(16,20);foreach(var n in v.Folks)if(n.Role=="guard")n.At=new(21,17);
+for(int i=0;i<4;i++)v.Use(new(16,19));
+Check(v.World.Hero is {Axe:true,Wood:2,Money:7}&&v.Ore==1&&v.Ground.Count==0&&v.Describe(new(16,19)).StartsWith("Могила"),"heir empties the grave pile by E");
+v.Next();Check(v.Ground.Count==0&&v.World.Lives[1] is {Axe:true,Wood:2}&&v.World.Hero.Items.Count==0,"leaving a life keeps its bag");
+v.World.Lives[1].Died=v.World.Month;v.Player=new(2,30);v.Wait();var tomb=v.Graves[^1];
+Check(v.World.Lives[1].Items.Count==0&&Here(v,tomb,Items.Axe)==1&&Here(v,tomb,Items.Wood)==2,"former hero leaves his bag when he dies");
+// Две местности: те же координаты независимы, время не меняет вещи.
+v=Village.New();v.Player=new(16,3);v.Ore=2;P both=new(16,8);v.Player=new(16,7);
+v=Calm(Out(v));v.Player=new(16,7);v.PutDown(Items.Ore,0,2);Check(Home(v)&&!v.Piles(new(16,7)).Any()&&v.Ground.Count==0,"pass pile is not in town");
+v.World.Hero.Wood=1;v.Player=atGate;v.PutDown(Items.Wood,0,1);v=Reload(v);Check(v.Next(),"stash made on both maps");
+Out(v);Check(Here(v,new(16,7),Items.Ore)==2&&v.Player==atSign&&Here(v,atSign,Items.Wood)==0,"heir finds the stash on the pass");
+v.Use(Regions.PassSign);Check(v.Player==atGate&&v.Use(atGate)&&v.Nearby()==Village.Gate,"pile at the gate does not block the exit");
+// Запас у ручья от прежнего героя.
+v=Calm(Out(Village.New()));v.World.Hero.Wood=2;v.Player=new(24,14);v.PutDown(Items.Wood,0,2);v.Player=new(24,10);v.Next();
+Calm(Out(v));Check(Trek(v,p=>p==new P(24,14))&&v.Use(new(24,14))&&v.World.Hero.Wood==2&&v.Use(ford)&&v.Step(new(0,1))&&v.Use(ford2)&&ToLog(v)&&!v.World.Hero.Axe,"stash of a former life bridges the creek without an axe");
+// Слабый герой с полной сумкой не застревает.
+v=Village.New(new("wanderer","unknown",Origins.QuickLearner,Origins.WeakBack));v.World.Hero.Wood=v.Room;v.Player=new(6,20);
+Check(Refused(v,Village.Mine)&&v.PutDown(Items.Wood,0,1)&&v.Use(Village.Mine)&&v.Ore==1,"weak hero frees room for ore");
+v.Player=new(12,11);Check(v.Use(forge)&&v.World.Hero.Axe,"weak hero forges an axe");
+// Старый формат: прежние поля становятся стопками.
+string Before(Village x){
+ var o=System.Text.Json.Nodes.JsonNode.Parse(Json(x))!.AsObject();o["Version"]=3;o["Ore"]=x.Ore;o.Remove("Ground");
+ foreach(var a in o["Away"]!.AsObject())a.Value!.AsObject().Remove("Ground");
+ var lives=o["World"]!["Lives"]!.AsArray();
+ for(int i=0;i<lives.Count;i++){var l=lives[i]!.AsObject();l.Remove("Items");l["Axe"]=x.World.Lives[i].Axe;l["Wood"]=x.World.Lives[i].Wood;}
+ return o.ToJsonString();
+}
+v=Smithed();v.Ore=1;v.World.Hero.Wood=3;v.Next();v.World.Hero.Axe=true;v.Ore=1;var older3=FromJson(Before(v));
+Check(older3.Upgraded&&older3.Ore==1&&older3.World.Hero.Axe&&older3.World.Lives[0] is {Axe:true,Wood:3}&&older3.Ground.Count==0,"old fields become stacks");
+Check(!Json(older3).Contains("\"Wood\"")&&!Json(older3).Contains("\"Axe\"")&&!Json(older3).Contains("\"Ore\"")&&Json(Reload(older3))==Json(older3),"old fields migrate once");
+v=Smithed();v.World.Hero.Wood=3;v.Ore=1;older3=FromJson(Before(v));
+Check(older3.World.Hero.Used==8&&older3.World.Hero.Fits(Items.Ore)==0&&older3.PutDown(Items.Wood,0,3)&&older3.PickUp(older3.Player,Items.Wood,0,3)&&older3.World.Hero.Wood==2,"overfull old bag loses nothing");
+// Погибшие в старом формате: вещи возвращаются к могилам.
+v=Smithed();v.World.Hero.Wood=2;v.HP=0;v.Player=new(16,30);v.Graves.Add(v.Player);v.World.Hero.Died=0;var dead3=FromJson(Before(v));
+Check(Here(dead3,new(16,30),Items.Wood)==2&&Here(dead3,new(16,30),Items.Axe)==1&&dead3.Next()&&Total(dead3,Items.Wood)==2,"save made at death gives things back");
+v.Next();v.World.Lives[0].Axe=true;v.World.Lives[0].Wood=2;v.Ground.Clear();dead3=FromJson(Before(v));
+Check(Here(dead3,new(16,30),Items.Wood)==2&&Total(dead3,Items.Axe)==1&&Json(Reload(dead3))==Json(dead3),"things of the fallen lie at their grave once");

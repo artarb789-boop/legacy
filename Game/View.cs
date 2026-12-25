@@ -62,6 +62,7 @@ partial class View {
   for(int j=0;j<16;j++)for(int i=0;i<24;i++){
    P q=new(i+X,j+Y);int x=i*40,y=64+j*40;Props(q,x,y);
    if(v.Graves.Contains(q))Stamp(x,y,15);
+   if(v.Ground.Count>0)Pile(x,y,v.Piles(q));
    if(q==v.Blade){
     for(int k=0;k<19;k++){R(x+9+k,y+26-k,6,6,0x142025);R(x+10+k,y+27-k,4,4,k<5?Gold:0xe6f8f3);}
     for(int k=0;k<12;k++)R(x+8+k,y+18+k,3,3,Gold);
@@ -97,9 +98,11 @@ partial class View {
   Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":v.World.Hero.Job.ToUpper(),14,v.Wanted?Red:Green);
   Text(984,191,"ПРИ СЕБЕ",14,Gold);
   Text(984,218,v.Armed?"Заря     ·     урон 4":"Кулаки     ·     урон 1",18);
-  bool loaded=v.Carry||v.Ore>0,axe=v.World.Hero.Axe;
-  if(loaded||!axe)Text(984,axe?241:245,v.Carry?"Сердце шагохода":v.Ore>0?"Железная руда":"Сумка пуста",16,Muted);
-  if(axe)Text(984,loaded?260:245,$"Топор     ·     древесина {v.World.Hero.Wood} / {v.Room}",16,Muted);
+  // Верхняя строка — что несёт герой, нижняя — сколько места занято.
+  var held=v.World.Hero.Items.GroupBy(s=>s.Id).OrderBy(g=>Items.Order(g.Key)).Select(g=>g.Key==Items.Axe&&g.Sum(s=>s.Count)==1?"топор":g.First().Info.Name.Split(' ')[^1].ToLower()+" "+g.Sum(s=>s.Count)).ToList();
+  if(v.Carry)held.Insert(0,"сердце");
+  if(held.Count==0)Text(984,245,"Сумка пуста",16,Muted);
+  else{string line=string.Join(" · ",held);Text(984,239,char.ToUpper(line[0])+line[1..],16,Muted,268);Text(984,259,$"Груз {Items.Places(v.World.Hero.Used)} / {v.Room}",16,Muted);}
   R(984,282,266,1,Edge);Text(984,300,"ЦЕЛЬ",14,Gold);Wrap(984,327,v.Goal,258,18,Paper);
   R(984,418,266,1,Edge);Text(984,434,"СОБЫТИЯ",14,Gold);
   int ylog=464;
@@ -116,8 +119,7 @@ partial class View {
  }
  static string[] Bag(Village v){
   var hero=v.World.Hero;
-  return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",
-   $"{hero.Name}: {hero.Job.ToLower()}. {Origins.Backgrounds.First(b=>b.Id==hero.Background).Name}. {Traits([..hero.Traits])}.",
+  return [$"{hero.Name}: {hero.Job.ToLower()}. {Origins.Backgrounds.First(b=>b.Id==hero.Background).Name}. {Traits([..hero.Traits])}.",
    (v.SwordAt is string at&&at!=v.Map?"Меч "+Regions.Get(at).Where:v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
    $"Волков убито: {v.Kills}     Замечено краж: {v.Thefts}     Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)];
  }
@@ -125,7 +127,7 @@ partial class View {
  void Growth(Life hero){
   var s=hero.Stats;
   Text(284,168,$"Сила {s.Strength}       Ловкость {s.Dexterity}       Интеллект {s.Intelligence}       Восприятие {s.Perception}",18);
-  Text(284,196,$"Груз: {hero.Load} древесины. Кроме силы, характеристики пока не действуют.",16,Muted,720);
+  Text(284,196,$"Мест в сумке: {hero.Load}. Кроме силы, характеристики пока не действуют.",16,Muted,720);
   int y=234;
   foreach(var info in Skills.All){
    if(!hero.Skills.TryGetValue(info.Id,out var p))continue;
@@ -141,7 +143,7 @@ partial class View {
  void Overlay(Village v,string kind){
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
-  string title=kind switch{"dead"=>"Герой погиб","map"=>v.Town?"Соль-Дол и окрестности":v.Land.Name,"life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  string title=kind switch{"dead"=>"Герой погиб","map"=>v.Town?"Соль-Дол и окрестности":v.Land.Name,"life"=>"Оставить героя в деревне?","bag"=>bagLore?"Память мира":"Инвентарь   ·   "+v.World.Hero.Name,"skills"=>"Развитие героя","create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
   Text(283,119,title,26,Gold);
   if(kind=="map"){
    for(int y=0;y<v.Land.H;y++)for(int x=0;x<v.Land.W;x++){
@@ -171,14 +173,14 @@ partial class View {
    if(v.HeartAt is string ha&&ha!=v.Map)Note("Сердце",Regions.Get(ha).Where+", "+way,0x45ffee);
   }else if(kind=="skills")Growth(v.World.Hero);
   else if(kind=="create"){Create();return;}
+  else if(kind=="bag"){DrawBag(v);return;}
   else{
    string[] lines=kind switch{
     "dead"=>["Мир сохранит следы твоей жизни.","Вещи остались на земле. Могила отмечена крестом.","Enter   Начать следующую жизнь     Esc   Выйти"],
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Выбрать героя для новой деревни"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
-    "bag"=>Bag(v),
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь. K — навыки.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;
     y=Wrap(284,y,l,705,18,Paper)+19;

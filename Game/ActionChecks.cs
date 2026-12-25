@@ -8,7 +8,7 @@ static class ActionChecks {
   u.Cycle();Check(!u.Choose(v)&&v.Turn==0&&u.Focus==null);
   v.Player=new(6,20);u.OpenActions(mine,4,68);u.Point(46,123);
   Check(u.Choose(v)&&v.Turn==1&&v.Ore==1&&u.Focus==null);
-  u.OpenActions(mine,4,68);Check(!u.Choose(v)&&v.Turn==1);
+  v.Ore=v.Room;u.OpenActions(mine,4,68);Check(!u.Choose(v)&&v.Turn==1);v.Ore=1;
   v.Player=new(12,11);u.OpenActions(new(12,10),420,300);
   Check(u.Choose(v)&&v.World.Hero.Axe&&v.Ore==0&&v.Turn==2);
   var wet=new P(Village.River(22)-1,22);v.Player=wet+new P(-1,0);
@@ -27,6 +27,19 @@ static class ActionChecks {
   v=Village.New();v.Player=Village.Gate+new P(0,-1);v.Wanted=true;u.OpenActions(Village.Gate,400,300);Check(!u.Choose(v)&&v.Turn==0&&v.Town);
   v.Wanted=false;Check(u.Choose(v)&&v.Turn==1&&!v.Town);
   u.OpenActions(Regions.PassSign,400,300);Check(u.Choose(v)&&v.Turn==2&&v.Town);
+  // Инвентарь: клавиши и мышь, осмотр и отмена бесплатны.
+  v=Village.New();v.Ore=3;v.Player=new(16,24);u.OpenBag();
+  Check(u.BagKey(v,13)==(false,false)&&u.BagKey(v,27)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==0);
+  u.OpenBag();u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(true,false)&&v.Turn==1&&v.Ore==2&&v.Piles(v.Player).Single().Count==1);
+  Check(u.BagKey(v,68)==(false,false)&&u.BagKey(v,13)==(false,false)&&u.BagKey(v,13)==(true,false)&&v.Ore==3&&v.Ground.Count==0&&v.Turn==2);
+  u.OpenBag();Check(u.BagClick(v,300,230,true)==(false,false)&&u.BagClick(v,300,540,false)==(true,false)&&v.Ore==0&&v.Turn==3);
+  Check(u.BagClick(v,700,230,false)==(false,false)&&u.BagClick(v,300,570,false)==(true,false)&&v.Ore==1&&u.BagClick(v,10,10,false)==(false,true));
+  // Память мира открывается из списка вещей и ход не тратит.
+  u.OpenBag();u.BagKey(v,40);u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&u.BagKey(v,27)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==4);
+  // Меню стопки: взять всё, взять одну, осмотреть.
+  v.Ore=0;v.Step(new(0,-1));var heap=v.Player+new P(0,1);int now=v.Turn,left=v.Piles(heap).Single().Count;
+  u.OpenActions(heap,400,300,v);u.Cycle(-1);Check(!u.Choose(v)&&v.Turn==now&&v.Journal[^1].Contains("руда ×"+left));
+  u.OpenActions(heap,400,300,v);u.Cycle();Check(u.Choose(v)&&v.Turn==now+1&&v.Ore==1);
   Console.WriteLine("PASS actions");
  }
 }
