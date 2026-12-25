@@ -137,36 +137,36 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(Cached)Add("Старые записи не говорят, где чья могила. Вещи погибших собраны в тайнике у тракта в Соль-Доле. M — карта.");
  }
  [JsonIgnore] public bool Marked=>Cached&&Town&&Piles(Cache).Any();
- static void Drop(List<Loot> ground,P at,string id,int count,int quality){
+ static void Drop(List<Loot> ground,P at,string id,int count,int quality,int wear=0){
   if(count<=0)return;
-  if(ground.FirstOrDefault(s=>s.At==at&&s.Same(id,quality)) is Loot pile)pile.Count+=count;
-  else ground.Add(new(){At=at,Id=id,Count=count,Quality=quality});
+  if(ground.FirstOrDefault(s=>s.At==at&&s.Same(id,quality,wear)) is Loot pile)pile.Count+=count;
+  else ground.Add(new(){At=at,Id=id,Count=count,Quality=quality,Wear=wear});
  }
  // Все обычные вещи и деньги жизни остаются на земле. Меч и сердце живут по своим правилам.
  static void Spill(Life who,List<Loot> ground,P at){
-  foreach(var s in who.Items)Drop(ground,at,s.Id,s.Count,s.Quality);
+  foreach(var s in who.Items)Drop(ground,at,s.Id,s.Count,s.Quality,s.Wear);
   Drop(ground,at,Items.Coin,who.Money,0);
   who.Items.Clear();who.Money=0;who.Hand=who.Body=who.Back=null;
  }
- public IEnumerable<Loot> Piles(P p)=>Ground.Where(s=>s.At==p).OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality);
+ public IEnumerable<Loot> Piles(P p)=>Ground.Where(s=>s.At==p).OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality).ThenBy(s=>s.Wear);
  string Burden=>$"Груз: {Items.Places(World.Hero.Used)} из {Room}.";
  // Кладёт вещи под ноги. Неверное количество ничего не меняет.
- public bool PutDown(string id,int quality,int count){
+ public bool PutDown(string id,int quality,int count,int wear=0){
   if(HP<=0)return false;
-  if(Bound(id,quality,count) is var why&&why!=""){Add(why);return false;}
-  if(!World.Hero.Lose(id,count,quality))return false;
-  Drop(Ground,Player,id,count,quality);
-  Add($"На земле: {Items.Title(id,quality).ToLower()} ×{count}. {Burden}");Advance();return true;
+  if(Bound(id,quality,count,wear) is var why&&why!=""){Add(why);return false;}
+  if(!World.Hero.Lose(id,count,quality,wear))return false;
+  Drop(Ground,Player,id,count,quality,wear);
+  Add($"На земле: {Items.Title(id,quality,wear).ToLower()} ×{count}. {Burden}");Advance();return true;
  }
  // Берёт сколько помещается, но не больше count.
- public bool PickUp(P from,string id,int quality,int count){
-  if(HP<=0||count<=0||from.Dist(Player)>1||Ground.FirstOrDefault(s=>s.At==from&&s.Same(id,quality)) is not Loot pile)return false;
+ public bool PickUp(P from,string id,int quality,int count,int wear=0){
+  if(HP<=0||count<=0||from.Dist(Player)>1||Ground.FirstOrDefault(s=>s.At==from&&s.Same(id,quality,wear)) is not Loot pile)return false;
   int take=Math.Min(Math.Min(count,pile.Count),World.Hero.Fits(id));
   if(take==0){Add("Больше не унести. I — вещи: что-нибудь можно положить.");return false;}
   pile.Count-=take;if(pile.Count==0)Ground.Remove(pile);
   if(Town&&from==Cache&&!Piles(Cache).Any())Cached=false;
-  if(id==Items.Coin)World.Hero.Money+=take;else World.Hero.Give(id,take,quality);
-  Add($"Поднято: {Items.Title(id,quality).ToLower()} ×{take}. {Burden}");Advance();return true;
+  if(id==Items.Coin)World.Hero.Money+=take;else World.Hero.Give(id,take,quality,wear);
+  Add($"Поднято: {Items.Title(id,quality,wear).ToLower()} ×{take}. {Burden}");Advance();return true;
  }
  // Что возьмёт E: первая стопка, для которой есть место.
  Loot? Handy(P p)=>Piles(p).FirstOrDefault(s=>World.Hero.Fits(s.Id)>0)??Piles(p).FirstOrDefault();
@@ -307,7 +307,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(p==Relic)return "Сердце шагохода";
   if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Working(Items.Axe)!=null?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):World.Hero.Axe?" · топор сломан":" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
@@ -370,7 +370,7 @@ public sealed partial class Village : IJsonOnDeserialized {
    // Повторная просьба о купленном клинке ничего не стоит.
    if(a.Role=="smith"&&Paid&&Ore>0){Add("Бран: «Клинок уже твой. Забирай его со стола».");return false;}
    Meet(a);
-  }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count);
+  }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count,pile.Wear);
   else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(Exit(p) is string to)return Travel(to);
   else if(TileAt(p)=='j'&&!Read)Study();
@@ -386,6 +386,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   switch(a.Role){
    case "wolf":
     a.Hp-=Damage;Add("Удар · "+a.Name+" · осталось сил: "+Math.Max(0,a.Hp));
+    if(World.Hero.Hand is string arm)Erode(arm);
     if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");Practice(Skills.Melee);}break;
    case "guard":
     if(Wanted&&Armed){
@@ -435,6 +436,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  }
  // Быстрая ковка у горна. Второй топор делают в окне ремесла, чтобы не потратить руду случайно.
  bool Forge(){
+  if(World.Hero.Axe&&World.Hero.Working(Items.Axe)==null){Add("Топор сломан. Починка в окне вещей, I. Новый топор — C.");return false;}
   if(World.Hero.Axe){Add("Топор уже при тебе. Руда не потрачена. Ещё один — в окне ремесла, C.");return false;}
   return Make(Crafts.Get("axe"));
  }
@@ -444,7 +446,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   var hero=World.Hero;
   if(HP<=0)return "Герой погиб.";
   if(r.Station!='\0'&&!Beside(r.Station))return "Место работы: "+r.Place+". Встань вплотную.";
-  if(r.Tool!=""&&hero.Count(r.Tool)==0)return "Нужен инструмент: "+Items.Info(r.Tool).Name.ToLower()+".";
+  if(r.Tool!=""&&hero.Working(r.Tool)==null)return (hero.Count(r.Tool)>0?"Инструмент сломан: ":"Нужен инструмент: ")+Items.Info(r.Tool).Name.ToLower()+".";
   if(hero.Count(r.Input)<r.Cost)return r.Input==Items.Ore?"Для топора нужна 1 руда. Жила лежит на западе.":r.Input==Items.Cloth?"Нужна ткань. Её продаёт Яра.":$"Нужна древесина: {r.Cost}, при себе {hero.Count(r.Input)}.";
   // Работа, которая не увеличивает груз, разрешена и с перегруженной старой сумкой.
   int after=r.After(hero),most=Math.Max(Room*2,hero.Used);
@@ -457,6 +459,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   var hero=World.Hero;int count=r.Amount(hero),quality=r.Quality(hero);bool first=hero.Count(r.Item)==0;
   hero.Spend(r.Input,r.Cost);hero.Give(r.Item,count,quality);
   Add($"{Items.Title(r.Item,quality)}{(count>1?" ×"+count:"")} {r.Ready}."+(r.Item==Items.Axe&&first?" Встань вплотную к дереву и нажми E.":r.Item==Items.Club&&first?" Взять в руку можно в окне вещей, I.":" "+Burden));
+  if(r.Tool!="")Erode(r.Tool);
   if(r.Teaches)Practice(r.Skill);return true;
  }
  public bool Craft(string id){
@@ -466,7 +469,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  // Сменить оружие в руке. null — «Заря» или кулаки. Меч при этом остаётся при герое.
  public bool Wield(string? id){
   var hero=World.Hero;
-  if(HP<=0||hero.Hand==id||id!=null&&(Items.Info(id).Slot!=Items.InHand||hero.Count(id)==0))return false;
+  if(HP<=0||hero.Hand==id||id!=null&&(Items.Info(id).Slot!=Items.InHand||hero.Working(id)==null))return false;
   hero.Hand=id;Add($"В руке: {Weapon.ToLower()}. Урон {Damage}.");Advance();return true;
  }
  // Что изменится, если вещь займёт слот. null освобождает его. Пустая строка — ничего.
@@ -491,12 +494,12 @@ public sealed partial class Village : IJsonOnDeserialized {
   while(next.Used>next.Load*2){
    // Каждый кандидат проверяется на своей копии. То, что надето, остаётся надетым.
    var pick=next.Items.Where(s=>s.Info.Weight>0&&s.Id!=id)
-    .OrderBy(s=>s.Info.Slot switch{""=>0,Items.InHand=>1,_=>2}).ThenBy(s=>s.Id switch{Items.Wood=>0,Items.Ore=>1,_=>2}).ThenBy(s=>s.Id==next.Hand).ThenBy(s=>s.Quality)
-    .Select(s=>{var trial=next.Trial();trial.Lose(s.Id,1,s.Quality);return (item:s,trial);})
+    .OrderBy(s=>s.Info.Slot switch{""=>0,Items.InHand=>1,_=>2}).ThenBy(s=>s.Id switch{Items.Wood=>0,Items.Ore=>1,_=>2}).ThenBy(s=>s.Id==next.Hand).ThenBy(s=>s.Quality).ThenByDescending(s=>s.Wear)
+    .Select(s=>{var trial=next.Trial();trial.Lose(s.Id,1,s.Quality,s.Wear);return (item:s,trial);})
     .FirstOrDefault(c=>c.trial.Used<next.Used&&c.trial.Body==next.Body&&c.trial.Back==next.Back);
    if(pick.item==null)break;
    next=pick.trial;
-   if(list.FirstOrDefault(s=>s.Same(pick.item.Id,pick.item.Quality)) is Stack own)own.Count++;else list.Add(new(){Id=pick.item.Id,Count=1,Quality=pick.item.Quality});
+   if(list.FirstOrDefault(s=>s.Same(pick.item.Id,pick.item.Quality,pick.item.Wear)) is Stack own)own.Count++;else list.Add(new(){Id=pick.item.Id,Count=1,Quality=pick.item.Quality,Wear=pick.item.Wear});
   }
   return list;
  }
@@ -507,17 +510,17 @@ public sealed partial class Village : IJsonOnDeserialized {
   var extra=Excess(slot);
   if(extra.Count>0&&!unload){Add("Сначала разгрузись: без этой вещи груз не поместится.");return false;}
   // Герой меняется, только если после разгрузки всё действительно помещается.
-  var after=hero.Trial();after.Fill(slot,null);foreach(var s in extra)after.Lose(s.Id,s.Count,s.Quality);
+  var after=hero.Trial();after.Fill(slot,null);foreach(var s in extra)after.Lose(s.Id,s.Count,s.Quality,s.Wear);
   if(after.Used>after.Load*2){Add("Сначала разгрузись: без этой вещи груз не поместится.");return false;}
   hero.Fill(slot,null);
-  foreach(var s in extra){hero.Lose(s.Id,s.Count,s.Quality);Drop(Ground,Player,s.Id,s.Count,s.Quality);}
+  foreach(var s in extra){hero.Lose(s.Id,s.Count,s.Quality,s.Wear);Drop(Ground,Player,s.Id,s.Count,s.Quality,s.Wear);}
   Add($"Снято: {Items.Info(id).Name.ToLower()}."+(extra.Count>0?" На земле: "+Listed(extra)+".":"")+" "+Burden);Advance();return true;
  }
  public static string Listed(IEnumerable<Stack> items)=>string.Join(", ",items.Select(s=>s.Title.ToLower()+" ×"+s.Count));
  // Надетый мешок нельзя отдать, пока без него груз не помещается. Пустая строка — можно.
- public string Bound(string id,int quality,int count){
-  var hero=World.Hero;if(hero.Back!=id||count<1||hero.Count(id,quality)<count)return "";
-  var next=hero.Trial();next.Lose(id,count,quality);
+ public string Bound(string id,int quality,int count,int wear=0){
+  var hero=World.Hero;if(hero.Back!=id||count<1||hero.Count(id,quality,wear)<count)return "";
+  var next=hero.Trial();next.Lose(id,count,quality,wear);
   return next.Back==null&&next.Used>next.Load*2?$"Разгрузись: без мешка лишнего на {Items.Places(next.Used-next.Load*2)}.":"";
  }
  // Почему перевязь сейчас не нужна или не поможет. Пустая строка — можно.
@@ -534,11 +537,11 @@ public sealed partial class Village : IJsonOnDeserialized {
  bool Chop(P p){
   var hero=World.Hero;
   if(Rim(p)){Add("Это край леса. Здесь рубить нельзя.");return false;}
-  if(!hero.Axe){Add("Нужен топор. Его куют у горна из 1 руды.");return false;}
+  if(hero.Working(Items.Axe)==null){Add(hero.Axe?"Топор сломан. Почини его у горна или у Брана, I.":"Нужен топор. Его куют у горна из 1 руды.");return false;}
   int take=Take;
   if(take==0){Add($"Больше не унести. {Burden}");return false;}
   string less=take<hero.Yield?$" Места хватило на {take} вместо {hero.Yield}.":"";
-  Stumps.Add(p);hero.Wood+=take;Add($"Дерево срублено.{less} {Burden}");
+  Stumps.Add(p);hero.Wood+=take;Add($"Дерево срублено.{less} {Burden}");Erode(Items.Axe);
   Practice(Skills.Woodcutting);return true;
  }
  bool Lay(P p){

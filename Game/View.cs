@@ -39,6 +39,8 @@ partial class View {
   Text(x,y,line,sz,c);return y+sz+5;
  }
  int X,Y;
+ // Оружие в руке с остатком прочности.
+ static string Grip(Village v)=>v.World.Hero.Hand is string id&&v.World.Hero.Working(id) is {Wear:>0} s?$"{v.Weapon} {Items.Share(id,s.Quality,s.Wear)}%":v.Weapon;
  string shown="";
  public P? Pick(int x,int y)=>x>=0&&x<960&&y>=64&&y<704?new(X+x/40,Y+(y-64)/40):null;
  void Tag(int x,int y,string s,int color){
@@ -102,10 +104,10 @@ partial class View {
   Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":v.World.Hero.Job.ToUpper(),14,v.Wanted?Red:Green);
   if(v.World.Hero.Wound){Text(1170,154,"РАНА",14,Red);}
   Text(984,191,"ПРИ СЕБЕ",14,Gold);
-  if(v.World.Hero.Armor>0)Text(984,219,$"{v.Weapon}  ·  урон {v.Damage}  ·  защита {v.World.Hero.Armor}",16);
-  else Text(984,218,v.Weapon+"     ·     урон "+v.Damage,18);
+  if(v.World.Hero.Armor>0)Text(984,219,$"{Grip(v)} · урон {v.Damage} · защита {v.World.Hero.Armor}",16);
+  else Text(984,218,Grip(v)+"     ·     урон "+v.Damage,18);
   // Надетое видно в окне вещей и здесь не повторяется. Верхняя строка — что несёт герой, нижняя — сколько места занято.
-  var held=v.World.Hero.Items.Where(s=>s.Count>1||s.Info.Slot is "" or Items.InHand||v.World.Hero.Slot(s.Info.Slot)!=s.Id).GroupBy(s=>s.Id).OrderBy(g=>Items.Order(g.Key)).Select(g=>g.Key==Items.Axe&&g.Sum(s=>s.Count)==1?"топор":g.First().Info.Name.Split(' ')[^1].ToLower()+" "+g.Sum(s=>s.Count)).ToList();
+  var held=v.World.Hero.Items.Where(s=>s.Count>1||s.Info.Slot is "" or Items.InHand||v.World.Hero.Slot(s.Info.Slot)!=s.Id).GroupBy(s=>s.Id).OrderBy(g=>Items.Order(g.Key)).Select(g=>g.Key==Items.Axe&&g.Sum(s=>s.Count)==1?"топор"+(g.First().Wear>0?$" {Items.Share(g.Key,g.First().Quality,g.First().Wear)}%":""):g.First().Info.Name.Split(' ')[^1].ToLower()+" "+g.Sum(s=>s.Count)).ToList();
   if(v.Carry)held.Insert(0,"сердце");
   if(held.Count==0)Text(984,245,"Сумка пуста",16,Muted);
   else{string line=string.Join(" · ",held);Text(984,239,char.ToUpper(line[0])+line[1..],16,Muted,268);Text(984,259,$"Груз {Items.Places(v.World.Hero.Used)} / {v.Room}",16,Muted);}
@@ -191,7 +193,7 @@ partial class View {
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Выбрать героя для новой деревни"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Бран берёт руду за клинок или монеты, продаёт стёганку. У Ждана доски и мешок.","Руда у горна — топор. C — рецепты: доски, дубинка, топоры.","Дерево рубят топором. Доска или древесина — настил через воду.","Если стражник настиг тебя, верни меч: E рядом с ним или с Браном.","Яра лечит и продаёт перевязи. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Бран берёт руду за клинок или монеты, продаёт стёганку. У Ждана доски и мешок.","Руда у горна — топор. C — рецепты. Износ топора и дубинки чинят в окне I.","Дерево рубят топором. Доска или древесина — настил через воду.","Если стражник настиг тебя, верни меч: E рядом с ним или с Браном.","Яра лечит и продаёт перевязи. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;
     y=Wrap(284,y,l,705,18,Paper)+19;

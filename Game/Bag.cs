@@ -16,20 +16,24 @@ partial class View {
   Row hold=new("Взять в руку",Gain(v,Items.InHand,null),"",x=>x.Wield(null));
   if(v.Armed)list.Add(new("Клинок «Заря»",v.World.Hero.Hand!=null?"":"в руке","Урон 4. Последний владелец: "+v.Origin+".",[..hero.Hand!=null?new[]{hold}:[],new("Положить на землю","1 ход",v.Player==v.Relic?"Здесь лежит сердце.":"",x=>{int turn=x.Turn;x.Drop();return x.Turn!=turn;})]));
   if(v.Carry)list.Add(new("Сердце шагохода","","Его место в колоколе Соль-Дола. Из рук его не выпускают.",[]));
-  foreach(var s in hero.Items.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality)){
-   var (id,q,n)=(s.Id,s.Quality,s.Count);
-   Row[] rows=[new(n>1?"Положить все "+n:"Положить на землю","1 ход","",x=>x.PutDown(id,q,n))];
-   if(n>1)rows=[..rows,new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1))];
-   string slot=s.Info.Slot,bound=v.Bound(id,q,n);bool held=slot!=""&&id==hero.Slot(slot);
+  foreach(var s in hero.Items.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality).ThenBy(s=>s.Wear)){
+   var (id,q,n,w)=(s.Id,s.Quality,s.Count,s.Wear);
+   Row[] rows=[new(n>1?"Положить все "+n:"Положить на землю","1 ход","",x=>x.PutDown(id,q,n,w))];
+   // Изношенные кладут по одной, чтобы хватило места строкам починки.
+   if(n>1&&w>0)rows=[new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1,w))];
+   else if(n>1)rows=[..rows,new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1))];
+   string slot=s.Info.Slot,bound=v.Bound(id,q,n,w);bool held=slot!=""&&id==hero.Slot(slot)&&(slot!=Items.InHand||hero.Working(id)==s);
    if(bound!="")rows=[..rows.Select((r,i)=>i==0?r with{Reason=bound}:r)];
    if(id==Items.Bandage)rows=[new("Перевязать",$"1 ход, +{Math.Min(hero.Care,10-v.HP)} здоровья"+(hero.Wound?", рана закроется":""),v.Unhealed,x=>x.Treat()),..rows];
-   if(slot==Items.InHand)rows=[held?new("Убрать из руки",Gain(v,slot,null),"",x=>x.Wield(null)):new("Взять в руку",Gain(v,slot,id),"",x=>x.Wield(id)),..rows];
+   if(w>0&&s.Full>0)rows=[new("Починить у горна",v.Quote(s,false),v.Unfixed(s,false),x=>x.Mend(id,q,w,false)),new("Починить у Брана",v.Quote(s,true),v.Unfixed(s,true),x=>x.Mend(id,q,w,true)),..rows];
+   if(slot==Items.InHand&&!held&&id==hero.Hand)rows=[new("Взять в руку","",s.Broken?"Вещь сломана.":"В руке такая же, она лучше или старее.",null),..rows];
+   else if(slot==Items.InHand)rows=[held?new("Убрать из руки",Gain(v,slot,null),"",x=>x.Wield(null)):new("Взять в руку",Gain(v,slot,id),s.Broken?"Вещь сломана.":"",x=>x.Wield(id)),..rows];
    else if(slot!=""&&!held)rows=[new("Надеть",Gain(v,slot,id),"",x=>x.Wear(id)),..rows];
    else if(slot!=""){
     var extra=v.Excess(slot);
     rows=[new("Снять",Gain(v,slot,null),extra.Count>0?"Груз не поместится. Разгрузись.":"",x=>x.Doff(slot)),..extra.Count>0?new[]{new Row("Снять, лишнее на землю","1 ход, "+Village.Listed(extra),"",x=>x.Doff(slot,true))}:[],..rows];
    }
-   list.Add(new(s.Title,"×"+n+(!held?"":slot==Items.InHand?" в руке":" надето"),Items.About(id,q)+Weight(s.Info),rows));
+   list.Add(new(s.Title,"×"+n+(!held?"":slot==Items.InHand?" в руке":" надето"),Items.About(id,q,w)+Weight(s.Info),rows));
   }
   list.Add(Lore());return list;
  }
@@ -42,15 +46,15 @@ partial class View {
   for(int i=0;i<cells.Length;i++){
    P p=cells[i];
    if(p==v.Blade||p==v.Relic)list.Add(new(p==v.Blade?"Клинок «Заря»":"Сердце шагохода",Sides[i],v.Describe(p),[new(v.Verb(p),"1 ход","",x=>x.Use(p))]));
-   foreach(var s in v.Piles(p))list.Add(new(s.Title+" ×"+s.Count,Sides[i],Items.About(s.Id,s.Quality)+Weight(s.Info),Lift(v,s)));
+   foreach(var s in v.Piles(p))list.Add(new(s.Title+" ×"+s.Count,Sides[i],Items.About(s.Id,s.Quality,s.Wear)+Weight(s.Info),Lift(v,s)));
   }
   return list;
  }
  static Row[] Lift(Village v,Loot s){
-  var (p,id,q,n)=(s.At,s.Id,s.Quality,s.Count);int fit=Math.Min(n,v.World.Hero.Fits(id));
+  var (p,id,q,n,w)=(s.At,s.Id,s.Quality,s.Count,s.Wear);int fit=Math.Min(n,v.World.Hero.Fits(id));
   string far=p.Dist(v.Player)>1?"Встань рядом по прямой.":fit==0?"Нет места. Сначала что-нибудь положи.":"";
-  Row all=new(fit==0||fit==n?"Взять "+(n>1?"все "+n:"с земли"):$"Взять {fit} из {n}","1 ход",far,x=>x.PickUp(p,id,q,n));
-  return n>1&&fit!=1?[all,new("Взять одну единицу","1 ход",far,x=>x.PickUp(p,id,q,1))]:[all];
+  Row all=new(fit==0||fit==n?"Взять "+(n>1?"все "+n:"с земли"):$"Взять {fit} из {n}","1 ход",far,x=>x.PickUp(p,id,q,n,w));
+  return n>1&&fit!=1?[all,new("Взять одну единицу","1 ход",far,x=>x.PickUp(p,id,q,1,w))]:[all];
  }
  List<Entry> Side(Village v,int side)=>side==0?Carried(v):Around(v);
  Entry? Chosen(Village v){
