@@ -556,3 +556,31 @@ foreach(int version in new[]{0,1}){
  Out(lifted);Check(lifted.Folks.Count==1&&Reload(lifted).Folks.Count==1&&lifted.Away.Count==1,"pass is made once, version "+version);
 }
 Check(!Village.New().Upgraded,"new world needs no backup");
+// Прежние герои не закрывают дорогу домой и к журналу.
+Being[] Olds(Village x)=>x.Folks.Where(n=>n.Role=="old").ToArray();
+bool Clearway(Village x)=>ToLog(x)&&x.Use(Regions.Journal)&&Home(x);
+v=Calm(Out(Village.New()));v.Next();Calm(Out(v));
+Check(v.Player==atSign&&Olds(v).Single().At.Dist(atSign)<=2&&Olds(v)[0].At!=atSign,"former hero steps aside from the way home");
+Check(Clearway(v),"heir reads the log and returns past former hero");
+foreach(var spot in from y in Enumerable.Range(0,35) from x in Enumerable.Range(0,51) where Dry(new(x,y)) select new P(x,y)){
+ v=Calm(Out(Village.New()));v.Player=spot;v.Next();Out(v);var at=Olds(v).Single().At;
+ bool Way2(P to)=>Way(p=>Dry(p)&&p!=at,atSign,to)>=0;
+ if(at==atSign||!Dry(at)||!Way2(new(24,29))||at!=exit&&!Way2(exit)||at.Dist(Regions.Journal)==1)throw new Exception($"former hero blocks from {spot} at {at}");
+}
+Check(true,"no cell of the pass lets a former hero block it");
+v=Village.New();P[] narrow=[atSign,new(23,27),new(23,28),new(24,29),new(5,7),new(5,6),new(10,14),new(11,25),new(11,26),atSign,new(23,27),new(24,29)];
+foreach(var spot in narrow){Calm(Out(v));v.Player=spot;v.Next();}
+Calm(Out(v));
+Check(Olds(v).Length==narrow.Length&&Olds(v).Select(n=>n.At).Distinct().Count()==narrow.Length&&Clearway(v),"twelve former heroes leave the way open");
+v=Village.New();v.Player=atGate;v.Next();
+Check(Olds(v)[0].At.Dist(Village.Gate)>1&&Village.Open(Olds(v)[0].At),"former hero leaves the gate free");
+// Сохранение, где проход уже закрыт.
+v=Calm(Out(Village.New()));v.Next();Calm(Out(v));v.Folks.Last().At=v.Folks.Last().Home=new(23,27);v.Player=new(23,28);
+foreach(bool away in new[]{false,true}){
+ if(away){v.Player=atSign;v.Folks.Last().At=v.Folks.Last().Home=atSign;v.Use(Regions.PassSign);}
+ var stuck=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();stuck["Version"]=2;
+ var freed=FromJson(stuck.ToJsonString());
+ Check(freed.Upgraded&&Json(Reload(freed))==Json(freed)&&freed.Folks.Count==v.Folks.Count,"blocked save is repaired once, away "+away);
+ if(away)Calm(Out(freed));
+ Check(Clearway(freed),"repaired save has a way home, away "+away);
+}

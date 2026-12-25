@@ -45,8 +45,9 @@ public sealed class Village : IJsonOnDeserialized {
  public static readonly P Saw=new(9,39),Sign=new(17,39),Gate=new(16,49);
  public static readonly P[] Dir=[new(0,-1),new(-1,0),new(1,0),new(0,1)];
  public static readonly string[] Names=["Ивар","Мира","Велес","Рада","Горан","Лада","Эрик","Злата"];
- // Версия устройства мира: 0 — сохранения 0.4, 1 — появилась слобода, 2 — вторая местность.
- public const int Layout=2;
+ // Версия устройства мира: 0 — сохранения 0.4, 1 — появилась слобода, 2 — вторая местность,
+ // 3 — прежние герои не перекрывают проходы.
+ public const int Layout=3;
  public int Version {get;set;}
  // Местность героя. Жители, могилы, пни и настил ниже относятся к ней, остальные местности лежат в Away.
  public string Map {get;set;}=Regions.SolDol;
@@ -93,6 +94,10 @@ public sealed class Village : IJsonOnDeserialized {
  // Однократно заселяет южную слободу. Остальное состояние мира не меняется.
  void Expand(){
   if(Version<1)Folks.Add(new(){Name="Ждан",Role="sawyer",At=new(10,40),Home=new(10,40)});
+  if(Version==2){
+   Clear(Map,Folks,Stumps,Planks,Player);
+   foreach(var (id,a) in Away)Clear(id,a.Folks,a.Stumps,a.Planks,null);
+  }
   Version=Layout;
  }
  // Сохранение прочитано в старом формате: перед перезаписью нужна копия файла.
@@ -398,9 +403,37 @@ public sealed class Village : IJsonOnDeserialized {
   Enter(id,next);Clock();Paused++;Player=at;
   Add((Town?"Ты снова в Соль-Доле.":"Железный перевал. Осмотри указатель на развилке."));return true;
  }
+ // Клетка, на которой появляется пришедший в местность.
+ static P Entry(string id)=>id==Regions.SolDol?Gate+new P(0,-1):Regions.PassSign+new P(0,1);
+ // Прежний герой за городом стоит на месте, поэтому не должен закрывать дорогу.
+ // Ближайшая к from клетка не у выхода и не у журнала, без которой остальные места по-прежнему связаны.
+ static P Aside(string id,List<Being> folks,HashSet<P> stumps,HashSet<P> planks,P from,P? hero){
+  var land=Regions.Get(id);
+  bool Free(P p)=>Walkable(land.Tile(p))||stumps.Contains(p)||planks.Contains(p);
+  var still=folks.Where(n=>n.Role=="old"&&n.Hp>0).Select(n=>n.At).ToHashSet();
+  List<P> Reach(P start,Func<P,bool> open){
+   var seen=new HashSet<P>{start};var order=new List<P>{start};
+   for(int i=0;i<order.Count;i++)foreach(var d in Dir)if(open(order[i]+d)&&seen.Add(order[i]+d))order.Add(order[i]+d);
+   return order;
+  }
+  P entry=Entry(id);
+  var all=id==Regions.SolDol?null:Reach(entry,p=>Free(p)&&!still.Contains(p)).ToHashSet();
+  foreach(var p in Reach(from,Free)){
+   if(p==hero||p==entry||folks.Any(n=>n.At==p&&n.Hp>0)||Dir.Any(d=>land.Tile(p+d) is 'G' or 'U' or 'j'))continue;
+   // В городе прежний герой уходит сам, достаточно освободить ворота.
+   if(all==null||all.Contains(p)&&Reach(entry,q=>q!=p&&all.Contains(q)).Count==all.Count-1)return p;
+  }
+  return from;
+ }
+ // Исправляет сохранения, где прежние герои уже закрыли проход. Порядок тот же, в котором они остались.
+ static void Clear(string id,List<Being> folks,HashSet<P> stumps,HashSet<P> planks,P? hero){
+  if(id==Regions.SolDol)return;
+  var olds=folks.Where(n=>n.Role=="old"&&n.Hp>0).ToList();folks.RemoveAll(olds.Contains);
+  foreach(var a in olds){a.At=a.Home=Aside(id,folks,stumps,planks,a.At,hero);folks.Add(a);}
+ }
  // Ближайшая свободная клетка, до которой от выхода можно дойти за несколько шагов.
  static P? Landing(string id,Area a){
-  var land=Regions.Get(id);P start=id==Regions.SolDol?Gate+new P(0,-1):Regions.PassSign+new P(0,1);
+  var land=Regions.Get(id);P start=Entry(id);
   var steps=new Dictionary<P,int>{{start,0}};var todo=new Queue<P>([start]);
   while(todo.TryDequeue(out var p)){
    if(!a.Folks.Any(n=>n.At==p&&n.Hp>0))return p;
@@ -450,7 +483,8 @@ public sealed class Village : IJsonOnDeserialized {
    int idx=Id;
    if(Armed)TakenBy=idx;
    if(Carry){Heart=Player;HeartIn=Map;World.Key.Owner=-1;}
-   Folks.Add(new Being{Name=old.Name,Role="old",At=Player,Home=Player,Old=idx});
+   var place=Aside(Map,Folks,Stumps,Planks,Player,null);
+   Folks.Add(new Being{Name=old.Name,Role="old",At=place,Home=place,Old=idx});
   }
   // Новый герой приходит в Соль-Дол. Прежняя местность замирает вместе с оставшимся там героем.
   if(!Town)Enter(Regions.SolDol,Away[Regions.SolDol]);
