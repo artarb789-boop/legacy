@@ -117,6 +117,8 @@ public sealed class Village : IJsonOnDeserialized {
   var (x,y)=p;
   if(y==49&&x>=8&&x<=23)return x is 15 or 16?'G':'#';
   if(p==Sign)return 'S';
+  if(p==new P(17,43))return 'w';
+  if(p==new P(14,37))return 'l';
   if(x is 15 or 16&&y>=27||In(p,14,36,18,45))return ',';
   if(Homes(p)){
    if(x==21&&y is 39 or 41)return '.';
@@ -126,6 +128,8 @@ public sealed class Village : IJsonOnDeserialized {
   if(y==40&&x>=19&&x<=24)return x==24?'f':',';
   if(In(p,5,36,13,44)){
    if(p==Saw)return 'W';
+   if(p==new P(6,38))return 'k';
+   if(p==new P(11,43))return 'x';
    if(x==13&&y is 39 or 40 or 41)return y==40?',':' ';
    if(x is 5 or 13||y is 36 or 44)return 'f';
    if(Floor(p))return '.';
@@ -175,7 +179,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(p==Sword)return "Клинок «Заря» · урон 4";
   if(p==Heart)return "Сердце шагохода";
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>"Указатель слободы",'G'=>"Южные ворота · закрыты",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>"Указатель слободы",'G'=>"Южные ворота · закрыты",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
@@ -189,7 +193,7 @@ public sealed class Village : IJsonOnDeserialized {
   return null;
  }
  // Что можно прочесть или осмотреть без расхода хода.
- string? Sight(P p)=>TileAt(p) switch{
+ public string? Sight(P p)=>TileAt(p) switch{
   'S'=>"Указатель: север — кузница, запад — лесопилка, восток — жилой ряд, юг — ворота.",
   'W'=>"Распилочный стол. Здесь бревно становится доской.",
   'G'=>"Ворота закрыты. За ними тракт уходит к Железному перевалу.",_=>null};
@@ -256,8 +260,9 @@ public sealed class Village : IJsonOnDeserialized {
   Advance();return true;
  }
  // Один урок на жизнь. Мастер помнит учеников по номеру жизни, поэтому тёзки не путаются.
+ public bool Taught(Being a)=>a.Memories.Any(m=>m.Kind=="lesson"&&m.Life==Id);
  void Teach(Being a){
-  if(a.Memories.Any(m=>m.Kind=="lesson"&&m.Life==Id)){
+  if(Taught(a)){
    Add(World.Hero.Axe?"Ждан: «Настил кладут с берега: шагни к воде и нажми E. Одна доска на клетку».":"Ждан: «Сперва топор: руда с запада, горн у Брана. Потом дерево и настил».");return;
   }
   a.Remember("lesson",Id,Turn);
