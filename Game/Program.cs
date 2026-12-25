@@ -68,7 +68,12 @@ class App {
   }
  }
  // Пункт меню тратит ход либо открывает окно.
- static void Pick(){if(view.Choose(world))Save();if(view.Request!=""){overlay=view.Request;view.Request="";}}
+ static void Pick(){if(view.Choose(world))Save();if(view.Request!=""){overlay=view.Request;view.Request="";if(overlay=="talk")Save();}}
+ // E и щелчок: с жителем начинается разговор, остальное выполняется сразу.
+ static bool Touch(P p){
+  if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
+  return world.Use(p);
+ }
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";}
  static void Key(int k){
   if(view.Focus!=null){
@@ -76,6 +81,7 @@ class App {
   }
   if(overlay=="create"){CreateKey(k);return;}
   if(overlay=="bag"&&world.HP>0){Bag(view.BagKey(world,k));return;}
+  if(overlay=="talk"&&world.HP>0){Bag(view.TalkKey(world,k));return;}
   if(overlay=="craft"&&world.HP>0){Bag(view.CraftKey(world,k));return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
@@ -94,7 +100,7 @@ class App {
    case 68:case 39:world.Step(Village.Dir[2]);break;
    case 83:case 40:world.Step(Village.Dir[3]);break;
    case 32:world.Wait();break;
-   case 69:if(world.Nearby() is P p)world.Use(p);else world.Add("Нужно встать вплотную, по прямой.");break;
+   case 69:if(world.Nearby() is P p){if(Touch(p)&&overlay=="talk")Save();}else world.Add("Нужно встать вплотную, по прямой.");break;
    case 71:world.Drop();break;
    case 77:overlay="map";break;
    case 73:overlay="bag";view.OpenBag();break;
@@ -123,8 +129,8 @@ class App {
       if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
       return 0;
      }
-     if(overlay is "bag" or "craft"&&world.HP>0){
-      hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
+     if(overlay is "bag" or "craft" or "talk"&&world.HP>0){
+      hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):overlay=="talk"?view.TalkClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
      }
      if(m==516){
       if(view.Focus!=null)view.Focus=null;
@@ -137,7 +143,7 @@ class App {
       return 0;
      }
      hover=view.Pick(mx,my);
-     if(m==513&&hover is P p&&overlay==""&&world.Use(p)){hover=null;Save();}
+     if(m==513&&hover is P p&&overlay==""&&Touch(p)){hover=null;Save();}
      return 0;
     case 15:
      var ps=Marshal.AllocHGlobal(128);var dc=BeginPaint(h,ps);
@@ -168,6 +174,9 @@ class App {
    overlay="";world.Player=new(16,23);view.OpenActions(new(16,24),480,360,world);Shot("Loot");view.Focus=null;
    overlay="craft";world=Village.New();world.Player=new(12,11);world.Ore=1;view.OpenCraft(world);Shot("CraftAxe");
    world=Village.New(new("carpenter"));world.Player=new(9,38);view.OpenCraft(world,'W');world.World.Hero.Wood=1;Shot("CraftFar");
+   overlay="talk";world=Village.New();world.Ore=1;var bran=world.Folks.First(n=>n.Role=="smith");world.Player=bran.At+new P(0,1);view.OpenTalk(world,bran);Shot("TalkBran");
+   world.Ore=0;bran.At=new(13,13);world.Player=new(15,14);world.Use(Village.Table);world.Player=bran.At+new P(0,1);view.OpenTalk(world,bran);Shot("TalkThief");
+   world=Village.New(new("carpenter"));world.Sword=null;world.Next();var elder=world.Folks.First(n=>n.Role=="old");elder.Name="Велислав Железнобородый";world.Player=elder.At+new P(0,1);view.OpenTalk(world,elder);view.TalkKey(world,50);Shot("TalkOld");
    overlay="";return;
   }
   try{

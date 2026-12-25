@@ -38,7 +38,7 @@ public sealed class Theft {
  public int Returned {get;set;}=-1;
  public List<int>? Heard {get;set;}
 }
-public sealed class Village : IJsonOnDeserialized {
+public sealed partial class Village : IJsonOnDeserialized {
  // Прежний город занимает y 0–33. Карта растёт только на юг, поэтому старые координаты верны.
  public const int W=51,H=51;
  public static readonly P Spawn=new(16,18),Table=new(15,13),Mine=new(6,21),Ruins=new(42,16),Altar=new(20,20);
@@ -196,7 +196,7 @@ public sealed class Village : IJsonOnDeserialized {
   if(HeartAt is string h&&h!=Map)return $"Сердце осталось {Regions.Get(h).Where}. Выход — южные ворота.";
   if(Armed)return "За мостом на востоке найди сердце в руинах.";
   if(SwordAt is string s&&s!=Map)return (TakenBy>=0?"Прежний герой с мечом остался ":"Меч остался ")+Regions.Get(s).Where+". Выход — южные ворота.";
-  return TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
+  return TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Paid?"Меч оплачен. Забери его со стола в кузнице.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
  }}
  public static Village New(Build? build=null){
   build??=new();if(!build.Valid)throw new ArgumentException("build");
@@ -348,25 +348,9 @@ public sealed class Village : IJsonOnDeserialized {
     World.Here.Trust+=3;Wanted=false;Add("Колокол ожил. Стража простила тебя. Деревня запомнит это.");}
    else{Add(Restored?"На бронзе высечено имя спасителя.":"Гнездо пусто. Следы волокуши ведут на восток.");return false;}
   }else if(At(p) is Being a){
-   switch(a.Role){
-    case "wolf":
-     a.Hp-=Damage;Add("Удар · "+a.Name+" · осталось сил: "+Math.Max(0,a.Hp));
-     if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
-    case "guard":
-     if(Wanted&&Armed){
-      Folks.First(n=>n.Role=="smith").Close("theft",Id,Turn);a.Remember("return",Id,Turn,Turn);
-      Sword=Table;SwordIn=Regions.SolDol;Wanted=false;Add("Ты вернул меч. Стражник отступил.");
-     }else{Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");Reminisce(a);}break;
-    case "smith":
-     if(Ore>0&&Stocked){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
-     else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");
-     Reminisce(a);break;
-    case "old":
-     Add(a.Name+" вспоминает прежнюю жизнь. "+(TakenBy==a.Old?"Дарит тебе «Зарю».":"Указывает путь к старой кузнице."));
-     if(TakenBy==a.Old){TakenBy=-1;Sword=null;Legal=true;World.Hero.Hand=null;Origin=a.Name+" → "+World.Hero.Name;}break;
-    case "sawyer":Teach(a);break;
-    default: HP=Math.Min(10,HP+4);Add("Яра перевязала раны. За переправой водятся волки.");break;
-   }
+   // Повторная просьба о купленном клинке ничего не стоит.
+   if(a.Role=="smith"&&Paid&&Ore>0){Add("Бран: «Клинок уже твой. Забирай его со стола».");return false;}
+   Meet(a);
   }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count);
   else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(Exit(p) is string to)return Travel(to);
@@ -377,6 +361,28 @@ public sealed class Village : IJsonOnDeserialized {
   else if(TileAt(p)=='~'){if(!Lay(p))return false;}
   else{if(TileAt(p)=='n'&&p!=Player)Add("Настил здесь уже лежит.");return false;}
   Advance();return true;
+ }
+ // Быстрое действие с соседом: удар, сделка, возврат, урок, лечение.
+ void Meet(Being a){
+  switch(a.Role){
+   case "wolf":
+    a.Hp-=Damage;Add("Удар · "+a.Name+" · осталось сил: "+Math.Max(0,a.Hp));
+    if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
+   case "guard":
+    if(Wanted&&Armed){
+     GiveBack(a);
+    }else{Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");Reminisce(a);}break;
+   case "smith":
+    if(Unsold==""){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
+    else if(Paid)Add("Бран: «Клинок уже твой. Забирай его со стола».");
+    else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");
+    Reminisce(a);break;
+   case "old":
+    Add(a.Name+" вспоминает прежнюю жизнь. "+(TakenBy==a.Old?"Дарит тебе «Зарю».":"Указывает путь к старой кузнице."));
+    if(TakenBy==a.Old){TakenBy=-1;Sword=null;Legal=true;World.Hero.Hand=null;Origin=a.Name+" → "+World.Hero.Name;}break;
+   case "sawyer":Teach(a);break;
+   default: HP=Math.Min(10,HP+4);Add("Яра перевязала раны. За переправой водятся волки.");break;
+  }
  }
  // Журнал учит один раз за жизнь, как и мастер.
  void Study(){

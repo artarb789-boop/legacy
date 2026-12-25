@@ -722,3 +722,64 @@ v=AtRiver(1);v.World.Hero.Give(Items.Board,1);Check(v.Use(wet[0])&&v.World.Hero.
 v=AtRiver(0);v.World.Hero.Give(Items.Board,6);v.Use(wet[0]);Check(Lvl(v,Skills.Athletics)==1,"full load of boards trains like wood");
 v=Village.New();v.World.Hero.Give(Items.Board,2);v.World.Hero.Give(Items.Club,1);v.World.Hero.Give(Items.Axe,1,1);v.Player=spotA;v.HP=0;v.World.Hero.Died=0;v=FromJson(Json(v));
 Check(Bits(v,Items.Board)==2&&v.World.Hero.Count(Items.Axe,1)==1&&Json(Reload(v))==Json(v),"new things survive reload");
+// Разговоры.
+Being Meet(Village x,string role){var a=x.Folks.First(n=>n.Role==role);x.Player=Village.Dir.Select(d=>a.At+d).First(q=>x.Passable(q)&&x.At(q)==null);return a;}
+Reply? Ask(Village x,Being a,string id)=>x.Replies(a).FirstOrDefault(r=>r.Id==id);
+bool Quiet(Village x,Being a,string id)=>Free(x,()=>x.Say(a,id).spent);
+v=Village.New();v.World.Hero.Give(Items.Axe,1);v.Ore=2;string calmWorld=Json(v);
+foreach(var role in new[]{"smith","guard","sawyer","villager"}){
+ var who=v.Folks.FirstOrDefault(n=>n.Role==role)??v.Folks.First(n=>n.Role=="guide");Meet(v,who.Role);
+ v.Greet(who);
+ Check(v.Partner(who.At)==who&&v.Replies(who)[^1].Id==Village.Leave&&v.Replies(who).Where(r=>!r.Deed).All(r=>Quiet(v,who,r.Id)&&(r.Id==Village.Leave||v.Say(who,r.Id).line.Length>10))&&v.Turn==0&&v.Ore==2,"talk with "+role+" is free and can be left");
+}
+v.Player=Village.New().Player;Check(Json(v)==calmWorld,"questions leave no trace in the world");
+// Обмен: только явный выбор, только с рудой, рядом и пока клинок на столе.
+v=Village.New();var bran=Meet(v,"smith");
+Check(Ask(v,bran,"trade") is {Deed:true,Ready:false}&&Quiet(v,bran,"trade"),"no ore, no deal");
+v.Ore=1;v.Greet(bran);Check(v.Ore==1&&!v.Legal&&Ask(v,bran,"trade")!.Ready&&v.Say(bran,"trade").spent&&v.Ore==0&&v.Legal&&v.Turn==1,"deal happens only when chosen");
+// Меч оплачивается один раз: в разговоре, быстрым действием и после загрузки.
+foreach(bool quick in new[]{false,true}){
+ v=Village.New();v.Ore=2;v.Player=new(13,14);bran=v.Folks.First(n=>n.Role=="smith");
+ Check((quick?v.Use(bran.At):v.Say(bran,"trade").spent)&&v.Ore==1&&v.Legal&&v.Paid&&v.Turn==1,"blade is paid once "+quick);
+ foreach(bool saved2 in new[]{false,true}){
+  if(saved2)v=Reload(v);
+  bran=v.Folks.First(n=>n.Role=="smith");v.Player=bran.At+new P(0,1);
+  Check(!Ask(v,bran,"trade")!.Ready&&!v.Say(bran,"trade").spent&&!v.Use(bran.At)&&v.Ore==1&&v.Turn==1&&v.Sword==Village.Table&&v.Say(bran,"blade").line.Contains("Забирай"),$"no second payment {quick} {saved2}");
+ }
+ v.Player=new(15,14);Check(v.Use(Village.Table)&&v.Armed&&v.Ore==1&&!v.Wanted&&v.Thefts==0&&!v.Paid,"paid blade is taken from the table "+quick);
+}
+v=Village.New();v.Ore=1;bran=v.Folks.First(n=>n.Role=="smith");v.Player=spotB;
+Check(v.Replies(bran).Single().Id==Village.Leave&&Quiet(v,bran,"trade"),"no deal from afar");
+// Кража на глазах: Бран отказывает до возврата, Лев принимает клинок.
+v=Thief();bran=v.Folks.First(n=>n.Role=="smith");Meet(v,"smith");v.Ore=1;
+Check(v.Grudge&&Ask(v,bran,"trade") is {Ready:false}&&Quiet(v,bran,"trade")&&bran.Memories[0].Heard.Count==0,"robbed smith refuses the thief");
+v.Heart=null;v.Player=Village.Altar+Village.Dir[3];v.Use(Village.Altar);Meet(v,"smith");
+Check(!v.Wanted&&v.Grudge&&!Ask(v,bran,"trade")!.Ready,"pardon of the bell does not settle the debt");
+Check(v.Say(bran,"return").spent&&!v.Grudge&&!v.Armed&&v.Sword==Village.Table&&Blades(v)==1,"blade returned to the smith himself");
+Meet(v,"smith");v.Ore=1;Check(Ask(v,bran,"trade")!.Ready&&v.Say(bran,"trade").spent&&v.Legal,"deals resume after the return");
+v=Thief();var lev=Meet(v,"guard");
+Check(v.Greet(lev).Contains("клинок")&&v.Armed&&v.Say(lev,"return").spent&&!v.Wanted&&!v.Armed&&Mind(v,"guard").Single().Kind=="return"&&!v.Grudge,"guard takes the blade only when it is given");
+// Тайная кража остаётся тайной и в разговоре.
+v=Village.New();v.Player=new(15,14);for(int i=0;i<51;i++)v.Wait();v.Use(Village.Table);bran=Meet(v,"smith");
+Check(!v.Grudge&&Ask(v,bran,"theft")==null&&Ask(v,bran,"return")==null&&v.Say(bran,"blade").line.Contains("не видел"),"smith does not know the secret thief");
+// Наследника не обвиняют. Рассказанное отмечено без хода и переживает загрузку.
+v=Thief();v.Next();bran=Meet(v,"smith");int hour=v.Turn;string hello=v.Greet(bran);
+Check(hello.Contains("Ивар")&&hello.Contains("не ты")&&!v.Grudge&&v.Turn==hour,"heir hears the story, not the blame");
+v=Reload(v);bran=Meet(v,"smith");Check(!v.Greet(bran).Contains("Ивар")&&v.Say(bran,"theft").line.Contains("Ивар"),"told once, still available on request");
+// Урок один раз, лечение только раненым.
+v=Village.New();var zhdan=Meet(v,"sawyer");
+Check(v.Say(zhdan,"lesson").spent&&v.World.Hero.Progress(Skills.Carpentry).Theory==1,"lesson by choice");
+Meet(v,"sawyer");Check(Ask(v,zhdan,"lesson") is {Ready:false}&&Quiet(v,zhdan,"lesson"),"no second lesson");
+v=Reload(v);zhdan=Meet(v,"sawyer");Check(!Ask(v,zhdan,"lesson")!.Ready,"lesson is remembered after reload");
+v=Village.New();var yara=v.Folks.First(n=>n.Name=="Яра");Meet(v,yara.Role);
+Check(!Ask(v,yara,"heal")!.Ready&&Quiet(v,yara,"heal"),"healthy hero wastes no turn");
+v.HP=3;Check(v.Say(yara,"heal").spent&&v.HP==7,"healing by choice");
+v.Player=spotB;Check(Quiet(v,yara,"heal"),"no healing from afar");v.HP=0;v.Player=yara.At+new P(0,1);Check(!v.Near(yara)&&Quiet(v,yara,"heal"),"the dead do not talk");
+// Прежний герой: длинное имя, своя жизнь, меч только по просьбе.
+v=Village.New(new("carpenter"));v.Sword=null;v.World.Hero.Habits[0]=2;v.World.Hero.Name="Велислав Железнобородый";v.Next();
+var forebear=Meet(v,"old");v.Greet(forebear);
+Check(!v.Armed&&v.Say(forebear,"life").line is var tale&&tale.Contains("плотник")&&tale.Contains("побеждено: 2")&&!v.Armed,"former hero tells his own life");
+Check(v.Say(forebear,"gift").spent&&v.Armed&&v.TakenBy<0&&Blades(v)==1&&(!v.Near(forebear)||Ask(v,forebear,"gift")==null),"blade passes on request and once");
+// Волк не собеседник, меч под ногами жителя важнее разговора.
+v=Village.New();var wolf=v.Folks.First(n=>n.Role=="wolf");Check(v.Partner(wolf.At)==null,"wolves do not talk");
+bran=v.Folks.First(n=>n.Role=="smith");v.Sword=bran.At;Check(v.Partner(bran.At)==null&&v.Verb(bran.At)=="Взять меч","blade under a person comes first");
