@@ -65,3 +65,46 @@ v=Village.New();v.Player=new(15,14);
 for(int j=0;j<51;j++)v.Wait();
 v.Use(Village.Table);
 Check(v.Armed&&!v.Wanted,"unseen theft");
+// Память Брана. Герой переставляется вплотную к собеседнику, чтобы не зависеть от маршрутов.
+Village Thief(){var x=Village.New();x.Player=new(15,14);x.Use(Village.Table);return x;}
+void Beside(Village x,Being a)=>x.Player=Village.Dir.Select(q=>a.At+q).First(q=>Village.Open(q)&&x.At(q)==null);
+string[] Talk(Village x,string role){
+ var a=x.Folks.First(n=>n.Role==role);Beside(x,a);int from=x.Journal.Count;
+ if(!x.Use(a.At))throw new Exception("no talk with "+role);
+ return x.Journal.Skip(from).ToArray();
+}
+bool Says(string[] lines,string part)=>lines.Any(l=>l.StartsWith("Бран:")&&l.Contains(part));
+Village Reload(Village x)=>System.Text.Json.JsonSerializer.Deserialize<Village>(System.Text.Json.JsonSerializer.Serialize(x))!;
+v=Village.New();
+Check(!Says(Talk(v,"smith"),"кража")&&v.SmithMemory.Count==0,"no theft, no memory");
+v=Village.New();v.Wait();v.Wait();v.Player=new(15,14);v.Use(Village.Table);
+Check(v.Wanted&&v.SmithMemory.Count==1&&v.SmithMemory[0].Life==0&&v.SmithMemory[0].Turn==2&&v.SmithMemory[0].Returned<0,"seen theft remembered by life and turn");
+Check(!Says(Talk(v,"smith"),"кража"),"no reminder during chase");
+int trust=v.World.Here.Trust,stolen=v.Thefts;
+var back=Talk(v,"guard");
+Check(back[0]=="Ты вернул меч. Стражник отступил."&&v.Sword==Village.Table&&!v.Wanted&&v.SmithMemory[0].Returned==4,"return through guard remembered");
+v=Reload(v);var said=Talk(v,"smith");
+Check(Says(said,"твоих рук")&&Says(said,"ты возвращаешь")&&!Says(said,"не вернулся")&&Says(said,"Принеси руду"),"same hero reminded of theft and return after reload");
+Check(v.World.Here.Trust==trust&&v.Thefts==stolen&&v.HP>0,"memory adds no penalty");
+v.Ore=1;said=Talk(v,"smith");
+Check(v.Legal&&v.Ore==0&&Says(said,"Мы в расчёте")&&Says(said,"твоих рук"),"trade works for remembered thief");
+v.Next();said=Talk(v,"smith");
+Check(Says(said,"Вор — Ивар, не ты")&&Says(said,"мне вернули")&&!Says(said,"твоих рук"),"new hero hears of returned sword");
+v=Thief();v.Drop();
+Check(v.Wanted&&v.SmithMemory[0].Returned<0,"dropping sword is not a return");
+Talk(v,"guard");Check(v.Wanted&&v.SmithMemory[0].Returned<0,"empty hands return nothing");
+v.Next();v=Reload(v);said=Talk(v,"smith");
+Check(v.Id==1&&Says(said,"Вор — Ивар, не ты")&&Says(said,"не вернулся")&&!Says(said,"твоих рук"),"new hero not accused after reload");
+v=Thief();v.Heart=null;v.Player=Village.Altar+Village.Dir[3];v.Use(Village.Altar);
+said=Talk(v,"smith");
+Check(!v.Wanted&&v.Armed&&Says(said,"твоих рук")&&Says(said,"не вернулся"),"pardon is not a return");
+v=Village.New();v.Player=new(15,14);
+for(int j=0;j<51;j++)v.Wait();
+v.Use(Village.Table);said=Talk(v,"smith");
+Check(v.Armed&&v.SmithMemory.Count==0&&!Says(said,"кража"),"secret theft stays unknown");
+v.Next();Check(!Says(Talk(v,"smith"),"кража"),"secret theft unknown to next life");
+var legacy=System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(Thief()))!.AsObject();
+Check(legacy.Remove("SmithMemory"),"legacy save has no memory field");
+v=System.Text.Json.JsonSerializer.Deserialize<Village>(legacy.ToJsonString())!;
+Check(v.Wanted&&v.Armed&&v.SmithMemory.Count==0,"legacy save loads");
+Talk(v,"guard");Check(!v.Wanted&&v.Sword==Village.Table&&!Says(Talk(v,"smith"),"кража"),"legacy chase ends without invented memory");
