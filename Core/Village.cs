@@ -479,18 +479,18 @@ public sealed partial class Village : IJsonOnDeserialized {
   string gain=Compare(slot,id);hero.Fill(slot,id);
   Add($"Надето: {Items.Info(id).Name.ToLower()}, {gain}. {Burden}");Advance();return true;
  }
- // Лишнее, которое не поместится после смены вещи в слоте: сперва древесина и руда, инструменты последними.
+ // Лишнее, которое не поместится после смены вещи в слоте: сперва древесина и руда, оружие и снаряжение последними.
  public List<Stack> Excess(string slot,string? id=null){
   var next=World.Hero.Trial();next.Fill(slot,id);var list=new List<Stack>();
   while(next.Used>next.Load*2){
-   int before=next.Used;Stack? part=null;
-   foreach(var s in next.Items.Where(s=>s.Info.Weight>0&&s.Id!=id).OrderBy(s=>s.Info.Slot!="").ThenBy(s=>s.Id switch{Items.Wood=>0,Items.Ore=>1,_=>2}).ThenBy(s=>s.Quality).ToList()){
-    next.Lose(s.Id,1,s.Quality);
-    if(next.Used<before){part=s;break;}
-    next.Give(s.Id,1,s.Quality);
-   }
-   if(part==null)break;
-   if(list.FirstOrDefault(s=>s.Same(part.Id,part.Quality)) is Stack own)own.Count++;else list.Add(new(){Id=part.Id,Count=1,Quality=part.Quality});
+   // Каждый кандидат проверяется на своей копии. То, что надето, остаётся надетым.
+   var pick=next.Items.Where(s=>s.Info.Weight>0&&s.Id!=id)
+    .OrderBy(s=>s.Info.Slot switch{""=>0,Items.InHand=>1,_=>2}).ThenBy(s=>s.Id switch{Items.Wood=>0,Items.Ore=>1,_=>2}).ThenBy(s=>s.Id==next.Hand).ThenBy(s=>s.Quality)
+    .Select(s=>{var trial=next.Trial();trial.Lose(s.Id,1,s.Quality);return (item:s,trial);})
+    .FirstOrDefault(c=>c.trial.Used<next.Used&&c.trial.Body==next.Body&&c.trial.Back==next.Back);
+   if(pick.item==null)break;
+   next=pick.trial;
+   if(list.FirstOrDefault(s=>s.Same(pick.item.Id,pick.item.Quality)) is Stack own)own.Count++;else list.Add(new(){Id=pick.item.Id,Count=1,Quality=pick.item.Quality});
   }
   return list;
  }
@@ -500,6 +500,9 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(HP<=0||slot is not (Items.OnBody or Items.OnBack)||hero.Slot(slot) is not string id)return false;
   var extra=Excess(slot);
   if(extra.Count>0&&!unload){Add("Сначала разгрузись: без этой вещи груз не поместится.");return false;}
+  // Герой меняется, только если после разгрузки всё действительно помещается.
+  var after=hero.Trial();after.Fill(slot,null);foreach(var s in extra)after.Lose(s.Id,s.Count,s.Quality);
+  if(after.Used>after.Load*2){Add("Сначала разгрузись: без этой вещи груз не поместится.");return false;}
   hero.Fill(slot,null);
   foreach(var s in extra){hero.Lose(s.Id,s.Count,s.Quality);Drop(Ground,Player,s.Id,s.Count,s.Quality);}
   Add($"Снято: {Items.Info(id).Name.ToLower()}."+(extra.Count>0?" На земле: "+Listed(extra)+".":"")+" "+Burden);Advance();return true;

@@ -845,6 +845,17 @@ Check(v.Excess(Items.OnBack).Single() is {Id:Items.Wood,Count:3}&&v.World.Hero.W
 v=Geared(5);v.World.Hero.Back=Items.Pack;v.World.Hero.Body=Items.Vest;Meet(v,"sawyer");
 Check(Free(v,()=>v.Deal(Zhdan(v),false,Items.Pack,0,1))&&v.Deal(Zhdan(v),false,Items.Wood,0,2)&&v.World.Hero.Money==4,"loaded pack is not sold");
 Meet(v,"sawyer");Check(v.Deal(Zhdan(v),false,Items.Pack,0,1)&&v.World.Hero is {Back:null,Money:9}&&v.Room==3&&Zhdan(v).Shop!.Count(Items.Pack,0)==2,"empty pack is sold off the back");
+// Подбор лишнего не снимает стёганку, порядок получения вещей не важен.
+foreach(bool vestFirst in new[]{false,true})foreach(int clubs in new[]{3,5}){
+ v=Village.New();v.Player=spotA;var bearer=v.World.Hero;
+ foreach(var id in vestFirst?new[]{Items.Vest,Items.Pack}:new[]{Items.Pack,Items.Vest}){bearer.Give(id,1);v.Wear(id);v.Player=spotA;}
+ bearer.Give(Items.Club,clubs);string tag=$"{vestFirst} {clubs}";
+ var spare=v.Excess(Items.OnBack);
+ Check(spare.Count>0&&Free(v,()=>v.Doff(Items.OnBack))&&bearer is {Body:Items.Vest,Back:Items.Pack},"plain removal is refused "+tag);
+ Check(v.Doff(Items.OnBack,true)&&bearer is {Body:Items.Vest,Back:null}&&bearer.Used<=bearer.Load*2,"unloading fits the bag, vest stays on "+tag);
+ Check(spare.All(s=>v.Piles(spotA).Any(l=>l.Same(s.Id,s.Quality)&&l.Count==s.Count))&&v.Piles(spotA).Count()==spare.Count,"preview equals what is dropped "+tag);
+ v=Reload(v);Check(Total(v,Items.Club)==clubs&&Total(v,Items.Vest)==1&&Total(v,Items.Pack)==1&&v.World.Hero.Body==Items.Vest,"nothing lost after reload "+tag);
+}
 // Два комплекта одного героя: защита в бою против груза.
 (int hp,int load) Trip(bool vest){
  var x=Geared();x.World.Hero.Lose(vest?Items.Pack:Items.Vest,1,0);x.Wear(vest?Items.Vest:Items.Pack);x.Wield(Items.Axe);
