@@ -140,7 +140,7 @@ partial class View {
    bool done=p.Practice>=info.Cap;int need=Progress.Need(p.Practice);
    Text(284,y,info.Name,16,Gold);Text(470,y,$"практика {p.Practice}   ·   теория {p.Theory}",16);Text(700,y,perk,16,Green,296);
    R(284,y+23,704,4,Edge);R(284,y+23,done?704:704*p.Exp/need,4,done?Green:Gold);
-   Text(284,y+29,done?"Знакомое дело больше не учит. Нужна работа сложнее.":$"Опыт {p.Exp} / {need}, {info.Deed} +{info.Exp}{(p.Theory>p.Practice?" и бонус теории":"")}   ·   Уровень {p.Practice+1}: {next}",14,Muted,720);
+   Text(284,y+29,done?"Знакомое дело больше не учит. Нужна работа сложнее.":$"Опыт {p.Exp} / {need}: {info.Deed} +{info.Exp}{(p.Theory>p.Practice?" и теория":"")}   ·   Уровень {p.Practice+1}: {next}",14,Muted,720);
    y+=53;
   }
   if(y==226)Wrap(284,y,"Навыки растут от дела. Добудь руду, скуй топор, сруби дерево или положи настил.",705,18,Paper);
