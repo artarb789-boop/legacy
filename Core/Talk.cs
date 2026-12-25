@@ -12,7 +12,7 @@ public sealed partial class Village {
  // Своя незакрытая кража, которую Бран видел. О тайной краже он не знает.
  [System.Text.Json.Serialization.JsonIgnore] public bool Grudge=>Folks.Concat(Away.Values.SelectMany(a=>a.Folks)).Any(a=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id&&m.Closed<0));
  // Единственное право на покупку «Зари»: почему Бран сейчас не возьмёт руду. Пустая строка — возьмёт.
- [System.Text.Json.Serialization.JsonIgnore] public string Unsold=>Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Legal?"Клинок уже твой. Забери его со стола.":Ore<1?"Нужна 1 руда из западной жилы.":"";
+ [System.Text.Json.Serialization.JsonIgnore] public string Unsold=>Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Legal?"Клинок уже твой. Забери его со стола.":Fair<1?"Нужна 1 руда из западной жилы.":"";
  // Клинок оплачен, но ещё лежит на столе.
  [System.Text.Json.Serialization.JsonIgnore] public bool Paid=>Stocked&&Legal&&Refusal=="";
  string Refusal=>Wanted?"Сначала верни клинок.":Grudge?"Бран ждёт клинок обратно.":"";
@@ -21,12 +21,16 @@ public sealed partial class Village {
   if(Wanted&&a.Role=="guard")return Armed?"«Стой. Отдай клинок, и разойдёмся».":"«Где клинок? Без него я розыск не сниму».";
   if(Wanted&&a.Role=="smith")return "«Клинок верни. Потом поговорим».";
   if(!Wanted&&a.Recall(Id) is Memory m)return Quote(Story(a,m));
+  if(!(a.Role=="smith"&&Grudge)){
+   if(Claim(a)!=null)return "«"+Demand(a)+"».";
+   if(Spotted(a))return Recognize(a);
+  }
   return a.Role switch{
    "smith"=>Grudge?"«Пока клинок не вернётся, дел у нас нет».":"«Горн горячий, руки заняты. Говори, что нужно».",
    "guard"=>"«В деревне спокойно. Пусть так и будет».",
    "sawyer"=>Taught(a)?"«Рука уже увереннее. О чём спросишь?»":"«Дерево счёт любит. Спрашивай, пока пила остывает».",
    "old"=>$"«{World.Lives[a.Old].Name}, жизнь {a.Old+1}. Теперь дорога твоя».",
-   _=>HP<10?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
+   _=>!Healthy?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
  }
  static string Quote(string line)=>line[(line.IndexOf(": «")+2)..];
  public List<Reply> Replies(Being a){
@@ -35,22 +39,26 @@ public sealed partial class Village {
    case "smith":
     if(Stocked||Wanted||Grudge)list.Add(new("trade","Отдать 1 руду за клинок",true,Unsold));
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
-    list.Add(new("shop","Торговать",false,Refusal));
+    list.Add(new("shop","Торговать",false,Refusal!=""?Refusal:Owed(a)));Amend(a,list);
+    if(Refusal==""&&Claim(a)==null&&Shabby is Stack old)list.Add(new("mend",$"Починить: {old.Title.ToLower()}, монет {Fee(old)}",true,Unfixed(old,true)));
     list.Add(new("blade","Что скажешь о клинке?"));
     if(a.Memories.Any(m=>m.Kind=="theft"))list.Add(new("theft","Расскажи о краже"));
+    if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
     list.Add(new("axe","Как сделать топор?"));break;
    case "guard":
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
     list.Add(new("wanted","За что здесь ищут?"));list.Add(new("gate","Что за южными воротами?"));break;
    case "sawyer":
     list.Add(new("lesson","Взять урок плотницкого дела",true,Taught(a)?"Урок уже был.":""));
-    list.Add(new("shop","Торговать"));
+    list.Add(new("shop","Торговать",false,Owed(a)));Amend(a,list);
+    if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
     list.Add(new("road","Как дойти до штольни?"));list.Add(new("boards","Как сделать доски и настил?"));break;
    case "old":
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
     list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));break;
    default:
-    list.Add(new("heal","Перевязать раны, +"+Math.Min(4,10-HP)+" здоровья",true,HP>=10?"Ран нет.":""));
+    list.Add(new("heal",(World.Hero.Wound?"Закрыть рану, +":"Перевязать раны, +")+Math.Min(4,10-HP)+" здоровья",true,Healthy?"Ран нет.":""));
+    if(a.Shop!=null)list.Add(new("shop","Торговать"));
     list.Add(new("wolves","Кого бояться за рекой?"));list.Add(new("village","Чем живёт деревня?"));break;
   }
   list.Add(new(Leave,"Уйти"));return list;
@@ -62,8 +70,11 @@ public sealed partial class Village {
   if(!reply.Ready)return (reply.Reason,false);
   if(id=="shop")return (Terms(a),false);
   if(!reply.Deed)return (Answer(a,id),false);
+  if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true,worn.Owner);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
   string line;
-  if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
+  if(id=="back")line=Restore(a);
+  else if(id=="pay")line=Repay(a);
+  else if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
   else{
    Meet(a);
    line=id switch{
@@ -76,6 +87,7 @@ public sealed partial class Village {
   return (HP<=0?line:Near(a)?line:line+" "+a.Name+" уходит по своим делам.",true);
  }
  string Answer(Being a,string id)=>(a.Role,id) switch{
+  (_,Taken)=>Quote(Account(a,a.Memories.Last(m=>m.Kind==Taken))),
   ("smith","blade")=>Paid?"«С «Зарёй» всё честно, она твоя. Забирай со стола».":Stocked?"«Это «Заря», лучшая моя работа. Отдам за одну руду, жила к западу от кузницы».":Legal?"«С «Зарёй» всё честно. Она больше не моя».":a.Memories.LastOrDefault(m=>m.Kind=="theft"&&m.Closed<0) is Memory m?(m.Life==Id?"«Ты знаешь, где он. Верни мне или Льву».":$"«Его украли у меня на глазах. Вор — {World.Lives[m.Life].Name}, с тебя спроса нет»."):"«Стол пуст. Кто взял клинок, я не видел».",
   ("smith","theft")=>Quote(Story(a,a.Memories.Last(m=>m.Kind=="theft"))),
   ("smith",_)=>"«Одна руда и мой горн. Первый топор выйдет простым, а с опытом получится добротный: он берёт больше дерева».",

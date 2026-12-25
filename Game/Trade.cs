@@ -7,17 +7,17 @@ partial class View {
  public void OpenTrade(Being a){partner=a;lot=0;amount=1;bargain="";}
  // Что можно продать и купить: сторона, предмет, качество, количество.
  static List<(bool buy,Stack s)> Lots(Village v,Being a){
-  IEnumerable<Stack> Order(IEnumerable<Stack> l)=>l.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality);
-  return [..Order(v.World.Hero.Items).Where(s=>v.Price(a,false,s.Id,s.Quality)>0).Select(s=>(false,s)),
-   ..Order(a.Shop?.Goods??[]).Where(s=>v.Price(a,true,s.Id,s.Quality)>0).Select(s=>(true,s))];
+  IEnumerable<Stack> Order(IEnumerable<Stack> l)=>l.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality).ThenBy(s=>s.Wear).ThenBy(s=>s.Owner);
+  return [..Order(v.World.Hero.Items).Where(s=>v.Price(a,false,s.Id,s.Quality,s.Wear)>0).Select(s=>(false,s)),
+   ..Order(a.Shop?.Goods??[]).Where(s=>v.Price(a,true,s.Id,s.Quality,s.Wear)>0).Select(s=>(true,s))];
  }
  (bool buy,Stack s)? Lot(Village v){
   var list=Lots(v,partner!);if(list.Count==0)return null;
   lot=Math.Clamp(lot,0,list.Count-1);amount=Math.Clamp(amount,1,Math.Max(1,list[lot].s.Count));return list[lot];
  }
- void All(Village v){if(Lot(v) is var (buy,s))amount=Math.Max(1,v.Most(partner!,buy,s.Id,s.Quality));}
+ void All(Village v){if(Lot(v) is var (buy,s))amount=Math.Max(1,v.Most(partner!,buy,s.Id,s.Quality,s.Wear,s.Owner));}
  bool Strike(Village v){
-  bargain="";if(Lot(v) is not var (buy,s)||!v.Deal(partner!,buy,s.Id,s.Quality,amount))return false;
+  bargain="";if(Lot(v) is not var (buy,s)||!v.Deal(partner!,buy,s.Id,s.Quality,amount,s.Wear,s.Owner))return false;
   bargain=v.Journal.Last(l=>l.StartsWith("Куплено")||l.StartsWith("Продано"));amount=1;return true;
  }
  public (bool spent,bool close) TradeKey(Village v,int k){
@@ -53,15 +53,15 @@ partial class View {
    for(int i=0;i<part.Count;i++){
     var (buy,s)=part[i];int y=LotTop+i*LotLine;bool on=pick is var (b,p)&&b==buy&&p==s;
     if(on){R(left-8,y,348,LotLine-2,Edge);R(left-8,y,3,LotLine-2,Gold);}
-    Text(left,y+4,$"{s.Title} ×{s.Count}",16,on?Paper:Muted,230);Text(left+240,y+4,"по "+v.Price(a,buy,s.Id,s.Quality),16,on?Gold:Muted,96);
+    Text(left,y+4,$"{s.Title} ×{s.Count}{(!buy&&s.Info.Slot is not ("" or Items.InHand)&&hero.Slot(s.Info.Slot)==s.Id?" · надето":"")}",16,s.Owner!=null?Red:on?Paper:Muted,230);Text(left+240,y+4,"по "+v.Price(a,buy,s.Id,s.Quality,s.Wear),16,on?Gold:Muted,96);
    }
    if(part.Count==0)Text(left,LotTop+4,side==0?"Нечего предложить":"Пусто",16,Muted);
   }
   R(284,398,704,1,Edge);
   string closed=v.Closed(a);
   if(pick is var (want,t)&&closed==""){
-   int price=v.Price(a,want,t.Id,t.Quality),sum=price*amount;string why=v.Bar(a,want,t.Id,t.Quality,amount);
-   Text(284,408,(want?"Купить: ":"Продать: ")+t.Title.ToLower(),18,Gold);
+   int price=v.Price(a,want,t.Id,t.Quality,t.Wear),sum=price*amount;string why=v.Bar(a,want,t.Id,t.Quality,amount,t.Wear,t.Owner);
+   Text(284,408,(want?"Купить: ":"Продать: ")+t.Title.ToLower()+(!want&&hero.Hand==t.Id&&hero.Working(t.Id)==t?" · сейчас в руке":"")+(t.Owner!=null?" · чужое, хозяин "+Property.Name(t.Owner):""),18,Gold);
    Text(284,436,v.Terms(a),16,Muted,700);
    Text(284,CountTop+6,"Количество",16,Muted);
    foreach(var (bx,w,label) in new[]{(400,40,"-"),(500,40,"+"),(560,80,"Всё")}){R(bx,CountTop,w,30,Edge);Text(bx+(w>40?24:15),CountTop+6,label,16,Paper);}
@@ -70,7 +70,8 @@ partial class View {
    if(why=="")Text(284,510,"После сделки",16,Muted);
    if(why=="")Text(416,510,$"у тебя {hero.Money+sign*sum}, у торговца {a.Shop!.Money-sign*sum}",16,Paper);
    if(want)Text(284,536,$"Место в сумке: займёт до {Items.Places(t.Info.Weight*amount)}, свободно {Items.Places(Math.Max(0,v.Room*2-hero.Used))}",16,Muted);
-   if(bargain!="")Text(284,562,bargain,16,Green,700);
+   string gain=want&&t.Info.Slot!=""&&!t.Broken?v.Compare(t.Info.Slot,t.Id):"";
+   if(bargain!="")Text(284,562,bargain,16,Green,700);else if(gain!="")Text(284,562,(t.Info.Slot==Items.InHand?"Если взять в руку: ":"Если надеть: ")+gain,16,Green,700);
    if(why==""){R(276,DealTop,720,32,Edge);Text(284,DealTop+7,want?"Купить":"Продать",16,Paper);Text(640,DealTop+7,"1 ход",16,Green);}
    else Text(284,DealTop+7,why,16,Red,700);
   }else{

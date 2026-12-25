@@ -69,6 +69,30 @@ static class ActionChecks {
   v.Player=smith.At+new P(0,1);Check(u.TradeClick(v,700,225,false)==(false,false)&&u.TradeClick(v,300,600,false)==(false,false)&&v.World.Hero.Money==6);
   Check(u.TradeClick(v,300,225,false)==(false,false)&&u.TradeClick(v,570,475,false)==(false,false)&&u.TradeClick(v,300,600,false)==(true,false)&&v.Ore==0&&v.World.Hero.Money==9);
   Check(u.TradeKey(v,27)==(false,true)&&u.TradeClick(v,10,10,false)==(false,true));
+  // Снаряжение: надеть и снять из окна вещей, полная сумка предлагает разгрузиться.
+  v=Village.New();v.World.Hero.Give(Items.Pack,1);v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==Items.Pack&&v.Turn==1);
+  v.World.Hero.Wood=5;u.OpenBag();u.BagKey(v,40);u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==1&&v.World.Hero.Back==Items.Pack);
+  u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==null&&v.World.Hero.Wood==2&&v.Piles(v.Player).Single().Count==3&&v.Turn==2);
+  // Склад выбирают клавишами и мышью, экран мира не меняет.
+  u.Creation=new();u.Creation.Move(-1,0);u.Creation.Move(0,1);Check(u.Creation.Column==3&&u.Creation.Build.Nature==Origins.Natures[1].Id);
+  Check(u.PickCreation(850,200)==(3,0)&&u.PickCreation(850,340)==(3,4)&&u.PickCreation(290,200)==(0,0)&&u.PickCreation(420,200)==(1,0)&&u.PickCreation(620,260)==(2,1)&&u.PickCreation(850,380)==null&&u.PickCreation(300,610)==(-1,0));
+  // Перевязь в окне вещей: здоровому отказ без хода, раненому ход и расход.
+  v=Village.New();v.World.Hero.Give(Items.Bandage,1);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.World.Hero.Count(Items.Bandage)==1);
+  v.HP=6;v.World.Hero.Wound=true;Check(u.BagKey(v,13)==(true,false)&&v.HP==8&&!v.World.Hero.Wound&&v.Turn==1&&v.World.Hero.Items.Count==0);
+  // Починка в окне вещей: у горна за руду, вдали от него отказ без хода.
+  v=Village.New();v.World.Hero.Give(Items.Axe,1,0,20);v.Ore=1;v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.Ore==1);
+  v.Player=new(12,11);Check(u.BagKey(v,13)==(true,false)&&v.Ore==0&&v.World.Hero.Count(Items.Axe,0)==1&&v.Turn==1);
+  // Сундук: меню и просмотр бесплатны, кража только явным действием, возврат той же вещи.
+  v=Village.New();v.Player=new(17,10);var trunk=Property.Boxes[0];u.OpenActions(trunk.At,400,300,v);Check(!u.Choose(v)&&u.Request=="bag"&&v.Turn==0&&v.World.Hero.Items.Count==0);u.Request="";
+  Check(u.BagKey(v,40)==(false,false)&&u.BagKey(v,38)==(false,false)&&u.BagKey(v,13)==(false,false)&&u.BagKey(v,27)==(false,false)&&v.Turn==0);
+  Check(u.BagKey(v,13)==(false,false)&&u.BagKey(v,13)==(true,false)&&v.Turn==1&&v.World.Hero.Items.Single().Owner=="smith");
+  Check(u.BagClick(v,300,230,false)==(false,false)&&u.BagClick(v,300,540,false)==(true,false)&&v.World.Hero.Items.Count==0&&v.Turn==2&&u.BagKey(v,27)==(false,true));
+  v.Player=new(23,40);u.OpenBox(v,Property.Boxes[2]);Check(u.BagKey(v,13)==(false,false)&&u.BagClick(v,700,230,false)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==2);
+  // Кража на глазах хозяина: отказ бесплатный, возврат клавишей и щелчком по плотным строкам.
+  v=Village.New();v.Player=new(17,10);v.Fetch(trunk,v.Inside(trunk).Last(),1);var wronged=v.Folks.First(n=>n.Role=="smith");v.Player=wronged.At+new P(1,0);u.OpenTalk(v,wronged);int was=v.Turn;
+  var said=v.Replies(wronged);int shopAt=said.FindIndex(r=>r.Id=="shop"),backAt=said.FindIndex(r=>r.Id=="back"),rowH=Math.Min(36,258/said.Count);
+  Check(!said[shopAt].Ready&&u.TalkClick(v,400,390+shopAt*rowH+5,false)==(false,false)&&v.Turn==was);
+  Check(u.TalkClick(v,400,390+backAt*rowH+5,false)==(true,false)&&v.Turn==was+1&&v.World.Hero.Items.Count==0&&v.Claim(wronged)==null);
   Console.WriteLine("PASS actions");
  }
 }

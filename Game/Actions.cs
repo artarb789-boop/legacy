@@ -16,7 +16,7 @@ partial class View {
   var h=v.World.Hero;
   string label=v.Verb(q),why="";
   if(q==v.Blade){
-   if(v.Spot(q,Village.Table)&&!v.Legal&&v.Ore>0)label="Обменять 1 руду на меч";
+   if(v.Spot(q,Village.Table)&&!v.Legal&&v.Fair>0)label="Обменять 1 руду на меч";
   }else if(q==v.Relic){}
   else if(v.Spot(q,Village.Mine)){if(v.World.Hero.Fits(Items.Ore)==0)why="Для руды нет места.";}
   else if(v.Spot(q,Village.Altar)){if(!v.Carry)label="";}
@@ -25,7 +25,7 @@ partial class View {
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
    if(a.Role=="old"&&v.TakenBy==a.Old)label="Поговорить и получить меч";
    if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";
-   if(a.Role is "villager" or "guide"&&v.HP<10)label="Перевязать раны";
+   if(a.Role is "villager" or "guide"&&!v.Healthy)label="Перевязать раны";
    if(label=="Говорить")label="";
   }else if(v.Piles(q).Any()||v.Graves.Contains(q))label="";
   else switch(v.TileAt(q)){
@@ -47,8 +47,9 @@ partial class View {
   var (label,why)=Option(v,q);var list=new List<Row>();
   var loot=v.Piles(q).Take(4).SelectMany(s=>Lift(v,s).Select(a=>a with{Title=a.Title+" · "+s.Title.ToLower()})).Take(6).ToList();
   char station=v.TileAt(q) is 'F' or 'W'&&v.At(q)==null?v.TileAt(q):'\0';
-  var who=v.Partner(q);
-  if(label!=""||loot.Count==0&&station=='\0'&&who==null)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  var who=v.Partner(q);var box=v.BoxAt(q);
+  if(label!=""||loot.Count==0&&station=='\0'&&who==null&&box==null)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  if(box!=null)list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
   if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
   if(who?.Shop!=null)list.Add(new("Торговать","0 ходов",v.Closed(who),x=>{OpenTrade(who);Request="trade";return false;}));
   if(station!='\0')list.Add(new("Изготовить","0 ходов","",x=>{OpenCraft(x,station);Request="craft";return false;}));
