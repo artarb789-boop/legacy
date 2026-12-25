@@ -11,16 +11,34 @@ public sealed class Being {
  public P Home {get;set;}
  public int Hp {get;set;}=5;
  public int Old {get;set;}=-1;
+ public List<Memory> Memories {get;set;}=[];
+ public void Remember(string kind,int life,int turn,int closed=-1)=>Memories.Add(new(){Kind=kind,Life=life,Turn=turn,Closed=closed});
+ // Событие завершилось: обновлённую историю снова можно рассказать каждому.
+ public void Close(string kind,int life,int turn){
+  if(Memories.LastOrDefault(m=>m.Kind==kind&&m.Life==life) is Memory m){m.Closed=turn;m.Heard.Clear();}
+ }
+ // Только последнее событие и один раз на жизнь. Поступок самого собеседника всегда новее чужих: его жизнь последняя.
+ public Memory? Recall(int listener){
+  if(Memories.LastOrDefault() is not Memory m||m.Heard.Contains(listener))return null;
+  m.Heard.Add(listener);return m;
+ }
 }
-// Замеченная Браном кража. Life — индекс в World.Lives, он не меняется при смене героя.
+// Личное воспоминание жителя. Life и Heard — индексы в World.Lives, они не меняются при смене героя.
+public sealed class Memory {
+ public string Kind {get;set;}="";
+ public int Life {get;set;}
+ public int Turn {get;set;}
+ public int Closed {get;set;}=-1;
+ public List<int> Heard {get;set;}=[];
+}
+// Прежний формат памяти Брана. Нужен только для чтения старых сохранений.
 public sealed class Theft {
  public int Life {get;set;}
  public int Turn {get;set;}
  public int Returned {get;set;}=-1;
- // Жизни, которым Бран уже напомнил об этой краже в её нынешнем состоянии.
- public List<int> Heard {get;set;}=[];
+ public List<int>? Heard {get;set;}
 }
-public sealed class Village {
+public sealed class Village : IJsonOnDeserialized {
  public const int W=51,H=35;
  public static readonly P Spawn=new(16,18),Table=new(15,13),Mine=new(6,21),Ruins=new(42,16),Altar=new(20,20);
  public static readonly P[] Dir=[new(0,-1),new(-1,0),new(1,0),new(0,1)];
@@ -44,7 +62,13 @@ public sealed class Village {
  public int Waits {get;set;}
  public string Origin {get;set;}="Кузнец Бран · Соль-Дол";
  public int TakenBy {get;set;}=-1;
- public List<Theft> SmithMemory {get;set;}=[];
+ // Только для старых сохранений: после загрузки записи переходят к Брану, в новый JSON поле не попадает.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Theft>? SmithMemory {get;set;}
+ void IJsonOnDeserialized.OnDeserialized(){
+  if(SmithMemory!=null&&Folks.FirstOrDefault(a=>a.Role=="smith") is Being smith&&smith.Memories.Count==0)
+   foreach(var t in SmithMemory)smith.Memories.Add(new(){Kind="theft",Life=t.Life,Turn=t.Turn,Closed=t.Returned,Heard=t.Heard??[]});
+  SmithMemory=null;
+ }
  [JsonIgnore] public bool Armed=>Sword==null&&TakenBy<0;
  [JsonIgnore] public bool Carry=>Heart==null&&!Restored;
  [JsonIgnore] public int Id=>World.Lives.Count-1;
@@ -126,7 +150,7 @@ public sealed class Village {
     var smith=Folks.First(a=>a.Role=="smith");
     Wanted=House(smith.At)&&smith.At.Dist(Table)<=5;
     World.Hero.Habits[1]++;
-    if(Wanted){SmithMemory.Add(new(){Life=Id,Turn=Turn});Thefts++;World.Here.Trust--;if(Thefts==2)Add("После второй кражи стража охраняет вход в кузницу.");Add("Бран заметил кражу и позвал стражника!");}
+    if(Wanted){smith.Remember("theft",Id,Turn);Thefts++;World.Here.Trust--;if(Thefts==2)Add("После второй кражи стража охраняет вход в кузницу.");Add("Бран заметил кражу и позвал стражника!");}
     else Add("Меч исчез со стола. Кузнец ничего не видел.");
    }else Add("В руках клинок «Заря». Урон 4.");
    Origin=World.Hero.Name+" · ход "+Turn;Sword=null;
@@ -147,13 +171,13 @@ public sealed class Village {
      if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
     case "guard":
      if(Wanted&&Armed){
-      if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft theft){theft.Returned=Turn;theft.Heard.Clear();}
-      Sword=Table;Wanted=false;Add("Ты вернул меч. Стражник отступил.");}
-     else Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");break;
+      Folks.First(n=>n.Role=="smith").Close("theft",Id,Turn);a.Remember("return",Id,Turn,Turn);
+      Sword=Table;Wanted=false;Add("Ты вернул меч. Стражник отступил.");
+     }else{Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");Reminisce(a);}break;
     case "smith":
      if(Ore>0&&Sword==Table){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
      else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");
-     if(!Wanted&&Recall() is string memory)Add(memory);break;
+     Reminisce(a);break;
     case "old":
      Add(a.Name+" вспоминает прежнюю жизнь. "+(TakenBy==a.Old?"Дарит тебе «Зарю».":"Указывает путь к старой кузнице."));
      if(TakenBy==a.Old){TakenBy=-1;Sword=null;Legal=true;Origin=a.Name+" → "+World.Hero.Name;}break;
@@ -163,15 +187,15 @@ public sealed class Village {
   else return false;
   Advance();return true;
  }
- // Своя кража важнее чужой. Каждая жизнь слышит о последнем событии один раз, к старым записям Бран не возвращается.
- string? Recall(){
-  var t=SmithMemory.LastOrDefault(x=>x.Life==Id)??SmithMemory.LastOrDefault();
-  if(t==null||t.Heard.Contains(Id))return null;
-  t.Heard.Add(Id);
-  string again=SmithMemory.First(x=>x.Life==t.Life)!=t?"снова ":"";
-  if(t.Life==Id)
-   return $"Бран: «Помню ход {t.Turn}: кража меча — {again}твоих рук дело. "+(t.Returned>=0?$"Но на ходу {t.Returned} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
-  return $"Бран: «Ход {t.Turn}, {again}кража меча. Вор — {World.Lives[t.Life].Name}, не ты. "+(t.Returned>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
+ void Reminisce(Being a){if(!Wanted&&a.Recall(Id) is Memory m)Add(Story(a,m));}
+ string Story(Being a,Memory m){
+  bool own=m.Life==Id;string name=World.Lives[m.Life].Name;
+  if(m.Kind=="return")
+   return own?$"Лев: «Помню ход {m.Turn}: ты возвращаешь мне клинок».":$"Лев: «Ход {m.Turn}, мне вернули меч. Имя помню — {name}. К тебе вопросов нет».";
+  string again=a.Memories.First(x=>x.Kind==m.Kind&&x.Life==m.Life)!=m?"снова ":"";
+  if(own)
+   return $"Бран: «Помню ход {m.Turn}: кража меча — {again}твоих рук дело. "+(m.Closed>=0?$"Но на ходу {m.Closed} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
+  return $"Бран: «Ход {m.Turn}, {again}кража меча. Вор — {name}, не ты. "+(m.Closed>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
  }
  public void Wait(){if(HP>0){Waits++;Advance();}}
  public void Drop(){
