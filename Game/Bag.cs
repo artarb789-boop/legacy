@@ -13,19 +13,27 @@ partial class View {
  static Entry Lore()=>new("Память мира","","Герой, судьба меча и сердца, доверие деревни.",[new("Открыть","","",_=>false)]);
  static List<Entry> Carried(Village v){
   var hero=v.World.Hero;var list=new List<Entry>();
-  Row hold=new("Взять в руку","1 ход","",x=>x.Wield(null));
-  if(v.Armed)list.Add(new("Клинок «Заря»",v.Clubbed?"":"в руке","Урон 4. Последний владелец: "+v.Origin+".",[..v.Clubbed?new[]{hold}:[],new("Положить на землю","1 ход",v.Player==v.Relic?"Здесь лежит сердце.":"",x=>{int turn=x.Turn;x.Drop();return x.Turn!=turn;})]));
+  Row hold=new("Взять в руку",Gain(v,Items.InHand,null),"",x=>x.Wield(null));
+  if(v.Armed)list.Add(new("Клинок «Заря»",v.World.Hero.Hand!=null?"":"в руке","Урон 4. Последний владелец: "+v.Origin+".",[..hero.Hand!=null?new[]{hold}:[],new("Положить на землю","1 ход",v.Player==v.Relic?"Здесь лежит сердце.":"",x=>{int turn=x.Turn;x.Drop();return x.Turn!=turn;})]));
   if(v.Carry)list.Add(new("Сердце шагохода","","Его место в колоколе Соль-Дола. Из рук его не выпускают.",[]));
   foreach(var s in hero.Items.OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality)){
    var (id,q,n)=(s.Id,s.Quality,s.Count);
    Row[] rows=[new(n>1?"Положить все "+n:"Положить на землю","1 ход","",x=>x.PutDown(id,q,n))];
    if(n>1)rows=[..rows,new("Положить одну единицу","1 ход","",x=>x.PutDown(id,q,1))];
-   bool held=id==hero.Hand;
-   if(id==Items.Club)rows=[held?new("Убрать из руки","1 ход","",x=>x.Wield(null)):new("Взять в руку","1 ход","",x=>x.Wield(Items.Club)),..rows];
-   list.Add(new(s.Title,"×"+n+(held?" в руке":""),Items.About(id,q)+Weight(s.Info),rows));
+   string slot=s.Info.Slot,bound=v.Bound(id,q,n);bool held=slot!=""&&id==hero.Slot(slot);
+   if(bound!="")rows=[..rows.Select((r,i)=>i==0?r with{Reason=bound}:r)];
+   if(slot==Items.InHand)rows=[held?new("Убрать из руки",Gain(v,slot,null),"",x=>x.Wield(null)):new("Взять в руку",Gain(v,slot,id),"",x=>x.Wield(id)),..rows];
+   else if(slot!=""&&!held)rows=[new("Надеть",Gain(v,slot,id),"",x=>x.Wear(id)),..rows];
+   else if(slot!=""){
+    var extra=v.Excess(slot);
+    rows=[new("Снять",Gain(v,slot,null),extra.Count>0?"Груз не поместится. Разгрузись.":"",x=>x.Doff(slot)),..extra.Count>0?new[]{new Row("Снять, лишнее на землю","1 ход, "+Village.Listed(extra),"",x=>x.Doff(slot,true))}:[],..rows];
+   }
+   list.Add(new(s.Title,"×"+n+(!held?"":slot==Items.InHand?" в руке":" надето"),Items.About(id,q)+Weight(s.Info),rows));
   }
   list.Add(Lore());return list;
  }
+ // Цена действия и перемена показателей до подтверждения.
+ static string Gain(Village v,string slot,string? id)=>"1 ход"+(v.Compare(slot,id) is var c&&c!=""?", "+c:"");
  static string Weight(ItemInfo i)=>i.Weight==0?" Не занимает места.":" Место: "+Items.Places(i.Weight)+".";
  static readonly string[] Sides=["под ногами","север","запад","восток","юг"];
  static List<Entry> Around(Village v){
@@ -87,7 +95,9 @@ partial class View {
  void DrawBag(Village v){
   if(bagLore){int ly=185;foreach(var l in Bag(v))ly=Wrap(284,ly,l,705,18,Paper)+19;Text(284,656,"Esc   К вещам",16,Green);return;}
   var hero=v.World.Hero;var e=Chosen(v)!;
-  Text(284,160,$"Груз {Items.Places(hero.Used)} / {v.Room}",18,hero.Used>=v.Room*2?Red:Paper);Text(450,160,"Монеты "+hero.Money,18,Gold);
+  Text(284,160,$"Груз {Items.Places(hero.Used)} / {v.Room}",18,hero.Used>=v.Room*2?Red:Paper);Text(420,160,"Монеты "+hero.Money,18,Gold);
+  string On(string slot)=>hero.Slot(slot) is string id?Items.Info(id).Name.Split(' ')[^1].ToLower():"пусто";
+  Text(560,162,$"Рука: {(hero.Hand!=null?On(Items.InHand):v.Weapon.ToLower())}    Корпус: {On(Items.OnBody)}    Спина: {On(Items.OnBack)}",16,Paper,440);
   Text(284,194,"ПРИ СЕБЕ",14,Gold);Text(652,194,"НА ЗЕМЛЕ РЯДОМ",14,Gold);R(640,196,1,238,Edge);
   for(int side=0;side<2;side++){
    var list=Side(v,side);int left=side==0?284:652,from=Scroll(side);
@@ -119,6 +129,8 @@ partial class View {
     case Items.Board:for(int i=0;i<3;i++){B(i*2-1,14-i*6,21,6,0x1b120c);B(i*2,15-i*6,19,4,0xc4925a);B(i*2+2,16-i*6,13,1,0x94683c);}break;
     case Items.Club:for(int i=0;i<18;i++){int t=i<7?3:i<12?5:7;B(1+i-t/2,19-i-t/2,t+2,t+2,0x1b120c);}for(int i=0;i<18;i++){int t=i<7?2:i<12?4:6;B(2+i-t/2,20-i-t/2,t,t,i%5==4?0x7a4d2a:0x9a6538);}break;
     case Items.Axe:for(int i=0;i<18;i++)B(1+i,19-i,5,5,0x1b120c);for(int i=0;i<18;i++)B(2+i,20-i,3,3,0x9a6538);B(10,-2,12,12,0x14181a);B(11,-1,10,10,0xa9b7bc);B(11,-1,3,10,0xe6f0f1);break;
+    case Items.Vest:B(2,3,18,18,0x14181a);B(0,5,22,7,0x14181a);B(3,4,16,16,0x8a4f3a);B(1,6,20,5,0x8a4f3a);B(8,4,6,4,0x3a2018);for(int i=0;i<3;i++)B(4+i*6,9,1,10,0xc98a5e);B(3,13,16,1,0xc98a5e);break;
+    case Items.Pack:B(3,1,15,20,0x1b120c);B(4,2,13,18,0x7d6a3e);B(4,2,13,7,0xa48c55);B(9,8,3,4,Gold);B(5,14,11,5,0x5f5030);break;
     case Items.Coin:B(2,12,15,8,0x3f2f0d);B(3,13,13,6,Gold);B(6,7,13,8,0x3f2f0d);B(7,8,11,6,0xf3cb74);B(10,9,4,2,0xfff3c8);break;
     default:B(1,5,19,15,0x1b120c);B(2,6,17,13,0xa98a5e);break;
    }

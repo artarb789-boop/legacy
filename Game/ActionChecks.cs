@@ -69,6 +69,10 @@ static class ActionChecks {
   v.Player=smith.At+new P(0,1);Check(u.TradeClick(v,700,225,false)==(false,false)&&u.TradeClick(v,300,600,false)==(false,false)&&v.World.Hero.Money==6);
   Check(u.TradeClick(v,300,225,false)==(false,false)&&u.TradeClick(v,570,475,false)==(false,false)&&u.TradeClick(v,300,600,false)==(true,false)&&v.Ore==0&&v.World.Hero.Money==9);
   Check(u.TradeKey(v,27)==(false,true)&&u.TradeClick(v,10,10,false)==(false,true));
+  // Снаряжение: надеть и снять из окна вещей, полная сумка предлагает разгрузиться.
+  v=Village.New();v.World.Hero.Give(Items.Pack,1);v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==Items.Pack&&v.Turn==1);
+  v.World.Hero.Wood=5;u.OpenBag();u.BagKey(v,40);u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==1&&v.World.Hero.Back==Items.Pack);
+  u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==null&&v.World.Hero.Wood==2&&v.Piles(v.Player).Single().Count==3&&v.Turn==2);
   Console.WriteLine("PASS actions");
  }
 }
