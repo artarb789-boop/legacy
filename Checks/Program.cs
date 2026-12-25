@@ -197,7 +197,8 @@ Check(!Says(Talk(v,"smith"),"кража")&&!Lev(Talk(v,"guard"),"возвращ�
 v=Reload(Reload(v));
 Check(Mind(v,"smith").Count==1&&!Json(v).Contains("SmithMemory"),"one source of memory after repeated saves");
 v.Next();Check(Says(Talk(v,"smith"),"Вор — Ивар, не ты"),"migrated memory reaches heir");
-// Топор, рубка и первый навык.
+// Топор и рубка.
+int Lvl(Village x,string id)=>x.World.Hero.Level(id);
 P forge=new(12,10);
 var trees=Enumerable.Range(0,Village.W*Village.H).Select(n=>new P(n%Village.W,n/Village.W)).Where(p=>Village.Tile(p)=='T'&&!Village.Edge(p)&&Village.Dir.Any(q=>Village.Open(p+q))).ToArray();
 void Near(Village x,P p)=>x.Player=Village.Dir.Select(q=>p+q).First(q=>x.Passable(q)&&x.At(q)==null);
@@ -226,27 +227,26 @@ Check(Refused(v,edge)&&v.TileAt(edge)=='T',"map edge cannot be cut");
 v.Player=new(16,18);var far=trees.First(p=>p.Dist(v.Player)>1);int still=v.Turn;
 Check(!v.Use(far)&&v.Turn==still&&v.Stumps.Count==0,"no cutting from afar");
 var tree=trees[0];
-Check(!v.Passable(tree)&&!v.CanLearn&&!v.Learn(Village.Strength),"no skill before first tree");
+Check(!v.Passable(tree)&&!v.World.Hero.Skills.ContainsKey(Skills.Woodcutting),"refusals teach nothing");
 Check(Cut(v,tree)&&v.Turn==still+1&&v.World.Hero.Wood==1&&v.TileAt(tree)=='s'&&v.Passable(tree)&&v.Describe(tree)=="Низкий пень"&&Village.Tile(tree)=='T',"tree becomes passable stump");
 Check(!v.Use(tree)&&v.World.Hero.Wood==1,"stump gives nothing more");
 int dir=Enumerable.Range(0,4).First(i=>v.Player+Village.Dir[i]==tree);
 Check(v.Step(Village.Dir[dir])&&v.Player==tree,"player walks over stump");
-v=Reload(v);Check(v.CanLearn&&v.World.Hero.Axe&&v.World.Hero.Wood==1&&v.TileAt(tree)=='s',"axe, wood, stump and point survive reload");
-still=v.Turn;Check(!v.Learn("other")&&v.Learn(Village.Strength)&&v.Turn==still&&!v.Learn(Village.Carpentry)&&v.World.Hero.Skill==Village.Strength,"one free choice");
-v=Reload(v);Check(!v.CanLearn&&v.Room==5,"no second point after reload");
-for(int i=1;i<5;i++)Cut(v,trees[i]);
-Near(v,trees[5]);Check(v.World.Hero.Wood==5&&!v.CanLearn&&Refused(v,trees[5]),"strength carries five");
-v=Smithed();for(int i=0;i<3;i++)Cut(v,trees[i]);
-Near(v,trees[3]);Check(v.World.Hero.Wood==3&&v.CanLearn&&Refused(v,trees[3])&&v.CanLearn,"base load is three, point waits");
-v=Smithed();Cut(v,trees[0]);v.Learn(Village.Carpentry);Cut(v,trees[1]);
-Near(v,trees[2]);Check(v.World.Hero.Wood==3&&Refused(v,trees[2]),"carpentry gives two");
-v.World.Hero.Wood=2;Check(Refused(v,trees[2])&&v.TileAt(trees[2])=='T',"no partial loss of wood");
-v.World.Hero.Wood=3;v.Next();v=Reload(v);
-Check(!v.World.Hero.Axe&&v.World.Hero is {Wood:0,Skill:"",Felled:false}&&v.Stumps.Count==2,"heir starts empty, clearing stays");
-Check(v.World.Lives[0] is {Axe:true,Wood:3,Skill:Village.Carpentry,Felled:true},"former life keeps its progress");
-v.Ore=1;v.Player=new(12,11);v.Use(forge);Cut(v,trees[2]);Check(v.CanLearn&&v.World.Hero.Wood==1,"heir earns own point");
+v=Reload(v);Check(v.World.Hero.Skills[Skills.Woodcutting] is {Practice:0,Exp:5}&&v.World.Hero.Axe&&v.World.Hero.Wood==1&&v.TileAt(tree)=='s',"axe, wood, stump and experience survive reload");
+Cut(v,trees[1]);v=Reload(v);
+Check(Lvl(v,Skills.Woodcutting)==1&&v.World.Hero is {Yield:2,Wood:2},"second tree raises woodcutting");
+Near(v,trees[2]);Check(v.Describe(trees[2]).EndsWith("+1, места только на 1")&&v.Use(trees[2])&&v.World.Hero.Wood==3&&v.Journal[^1].Contains("на 1 вместо 2"),"bonus without room is told and gives one");
+Near(v,trees[3]);Check(v.Describe(trees[3]).EndsWith("сумка полна")&&Refused(v,trees[3]),"base load is three");
+v.World.Hero.Wood=0;Check(v.Use(trees[3])&&v.World.Hero.Wood==2,"woodcutting gives two");
+v.World.Hero.Progress(Skills.Athletics).Practice=2;Cut(v,trees[4]);Cut(v,trees[5]);
+Near(v,trees[6]);Check(v.World.Hero.Wood==5&&Refused(v,trees[6]),"athletics carries five");
+v.Next();v=Reload(v);
+Check(!v.World.Hero.Axe&&v.World.Hero is {Wood:0,Skills.Count:0,Load:3,Yield:1}&&v.Stumps.Count==6,"heir starts empty, clearing stays");
+Check(v.World.Lives[0] is {Axe:true,Wood:5,Load:5,Yield:2},"former life keeps its progress");
+v.Ore=1;v.Player=new(12,11);v.Use(forge);Cut(v,trees[6]);Check(v.World.Hero.Wood==1&&v.World.Hero.Skills[Skills.Woodcutting].Exp==5,"heir learns anew");
+v.Next();Check(v.World.Hero.Skills.Count==0&&v.World.Lives[1].Skills[Skills.Woodcutting].Exp==5&&v.World.Lives[0].Yield==2,"three lives keep separate skills");
 v=Smithed();Cut(v,trees[0]);v.HP=1;v.Folks[1].At=new(16,18);v.Player=new(16,19);v.Wanted=true;v.Wait();
-Check(v.HP==0&&!v.Learn(Village.Strength)&&!v.CanLearn,"dead hero learns nothing");
+before=v.World.Hero.Skills[Skills.Woodcutting].Exp;Check(v.HP==0&&!v.Use(trees[1])&&v.World.Hero.Skills[Skills.Woodcutting].Exp==before,"dead hero learns nothing");
 v.Next();Check(v.Stumps.Count==1&&!v.World.Hero.Axe,"clearing survives death");
 // Волк идёт к герою напрямую только через срубленное дерево.
 var gap=trees.First(p=>Village.Open(p+new P(-1,0))&&Village.Open(p+new P(1,0))&&!Village.House(p+new P(1,0)));
@@ -256,9 +256,9 @@ foreach(bool cut in new[]{false,true}){
  Check((beast.At==gap)==cut,cut?"NPC path uses stump":"NPC path avoids tree");
 }
 var plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(Smithed()))!.AsObject();plainOld.Remove("Stumps");
-foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Axe","Wood","Felled","Skill"})life!.AsObject().Remove(key);
+foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Axe","Wood","Skills","Stats"})life!.AsObject().Remove(key);
 v=FromJson(plainOld.ToJsonString());
-Check(v.Stumps.Count==0&&v.World.Hero is {Axe:false,Wood:0,Felled:false,Skill:""}&&!v.CanLearn,"save before axe loads empty");
+Check(v.Stumps.Count==0&&v.World.Hero is {Axe:false,Wood:0,Skills.Count:0,Load:3,Stats.Strength:8},"save before axe loads empty");
 // Переправа из настила.
 // Путь героя по проходимым клеткам без постоянного моста, с ожиданием встречных.
 bool Trek(Village x,Func<P,bool> goal){
@@ -300,14 +300,14 @@ v=AtRiver(3);v.Folks[2].At=west+new P(0,1);v.Facing=right;Check(v.Nearby()==v.Fo
 v.Folks[2].At=new(12,20);v.Sword=west;Check(v.Nearby()==west,"sword outranks water");
 v=AtRiver(1);v.Use(wet[0]);v=Reload(v);
 Check(v.Planks.SetEquals([wet[0]])&&v.TileAt(wet[0])=='n',"unfinished bridge survives reload");
-foreach(var skill in new[]{Village.Strength,Village.Carpentry}){
- v=Smithed();v.Player=Village.Spawn;int trips=0;
- Check(Fell(v)&&v.Learn(skill),"first tree on foot, "+skill);
- while(v.World.Hero.Wood<3&&Fell(v))trips++;
- Check(trips==(skill==Village.Strength?2:1)&&Trek(v,p=>p==west),"wood for bridge, "+skill);
- foreach(var p in wet){v.Use(p);v.Step(right);}
- Check(Trek(v,p=>p==east)&&v.World.Hero.Wood==0&&v.Planks.Count==3,"village to far bank without old bridge, "+skill);
-}
+// Полный путь одного героя: жила, горн, лес, река, другой берег.
+v=Village.New();foreach(var n in v.Folks)if(n.Role=="wolf")n.Hp=0;
+Check(Trek(v,p=>p.Dist(Village.Mine)==1)&&v.Use(Village.Mine)&&Lvl(v,Skills.Mining)==1&&Trek(v,p=>p.Dist(forge)==1)&&v.Use(forge)&&Lvl(v,Skills.Smithing)==1,"ore and axe teach own skills");
+while(v.World.Hero.Wood<3&&Fell(v)){}
+Check(v.Stumps.Count==3&&Lvl(v,Skills.Woodcutting)==1&&Trek(v,p=>p==west),"three trees load the bag");
+v.Use(wet[0]);Check(Lvl(v,Skills.Athletics)==1&&v.Room==4&&Lvl(v,Skills.Carpentry)==0,"full load at river teaches athletics");
+v.Step(right);v.Use(wet[1]);Check(v.World.Hero.Skills[Skills.Athletics].Exp==0,"half load teaches no athletics");
+v.Step(right);v.Use(wet[2]);Check(Lvl(v,Skills.Carpentry)==1&&Trek(v,p=>p==east)&&v.World.Hero.Wood==0&&v.Planks.Count==3,"mine to far bank without old bridge");
 v=Smithed();v.Player=Village.Spawn;
 for(int i=0;i<3;i++){Fell(v);var next1=wet[i];Trek(v,p=>p.Dist(next1)==1);v.Use(next1);if(i<2)Trek(v,p=>p==Village.Spawn);}
 Check(v.Planks.Count==3&&Trek(v,p=>p==east),"bridge finished in three trips without skill");
@@ -323,3 +323,34 @@ foreach(bool built in new[]{false,true}){
 }
 plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(Smithed()))!.AsObject();plainOld.Remove("Planks");plainOld.Remove("Facing");
 v=FromJson(plainOld.ToJsonString());Check(v.Planks.Count==0&&wet.All(p=>v.TileAt(p)=='~'),"save before planks adds nothing");
+// Развитие через практику.
+string Grown(Village x)=>System.Text.Json.JsonSerializer.Serialize(x.World.Hero.Skills);
+v=AtRiver(0);string calm=Grown(v);
+v.Use(wet[0]);v.Use(wet[1]);v.Wait();v.Describe(wet[0]);v.Nearby();v.Step(new(-1,0));v.Ore=1;v.Player=new(12,11);v.Use(forge);v.Player=new(6,20);v.Use(Village.Mine);v=Reload(v);
+Check(Grown(v)==calm,"refusal, look, wait, walk and reload teach nothing");
+v=AtRiver(3);v.Use(wet[0]);
+Check(v.World.Hero.Skills.Keys.ToHashSet().SetEquals([Skills.Smithing,Skills.Carpentry,Skills.Athletics])&&v.World.Hero.Skills[Skills.Carpentry].Exp==4,"skills grow apart");
+var plainer=new Progress();var reader=new Progress{Theory=2};
+plainer.Train(4,3);reader.Train(4,3);Check(plainer.Exp==4&&reader.Exp==6&&reader.Practice==0,"theory ahead only speeds practice");
+plainer.Train(6,3);Check(plainer is {Practice:1,Theory:1,Exp:0},"practice pulls theory up");
+var scholar=new Life();scholar.Progress(Skills.Woodcutting).Learn(30);
+Check(scholar.Skills[Skills.Woodcutting] is {Theory:2,Practice:0}&&scholar.Yield==1,"theory alone gives no bonus");
+reader=new();for(int i=0;i<100;i++)reader.Train(10,2);
+Check(reader is {Practice:2,Exp:0}&&reader.Train(10,2)==0&&reader.Train(30,3)==1,"simple work has ceiling, harder work continues");
+reader=new();for(int i=0;i<1000;i++){reader.Train(10,99);reader.Learn(10);}
+Check(reader is {Practice:10,Theory:10,Exp:0,Study:0},"levels stop at ten");
+Check(new Progress().Train(0,3)==0&&new Progress().Learn(-5)==0,"empty lesson gives nothing");
+Check(Skills.All.Select(k=>k.Id).Distinct().Count()==Skills.All.Length&&Skills.All.All(k=>k.Exp>0&&k.Cap is >0 and <=Progress.Max),"skill registry is sane");
+Check(new Life{Stats=new(){Strength=12}}.Load==5&&new Life{Stats=new(){Strength=1}}.Load==1,"strength sets load");
+// Сохранения с разовым выбором навыка: прежние поля вместо новых.
+Village Chosen(string skill,int wood){
+ var x=Smithed();x.Stumps.Add(trees[0]);x.Planks.Add(wet[0]);x.World.Hero.Wood=wood;
+ var json=System.Text.Json.Nodes.JsonNode.Parse(Json(x))!.AsObject();var hero=json["World"]!["Lives"]![0]!.AsObject();
+ hero.Remove("Skills");hero.Remove("Stats");hero["Felled"]=true;hero["Skill"]=skill;
+ return FromJson(json.ToJsonString());
+}
+v=Chosen("strength",5);Check(v.World.Hero is {Load:5,Yield:1,Wood:5,Axe:true}&&v.Stumps.Count==1&&v.Planks.Count==1,"old strength keeps five places");
+v=Chosen("carpentry",1);Check(v.World.Hero is {Load:3,Yield:2,Wood:1}&&Cut(v,trees[1])&&v.World.Hero.Wood==3,"old carpentry keeps two wood");
+Check(!Json(v).Contains("Felled")&&!Json(v).Contains("\"Skill\"")&&Grown(Reload(Reload(v)))==Grown(v),"choice migrates once");
+v.Next();v=Reload(v);Check(v.World.Hero.Yield==1&&v.World.Lives[0].Yield==2,"migrated skill stays with its life");
+v=Chosen("",1);Check(v.World.Hero.Skills[Skills.Woodcutting] is {Practice:0,Exp:5},"unspent point becomes felling experience");

@@ -50,10 +50,6 @@ class App {
    world=Village.New();overlay="";Save();return;
   }
   if(k==112){overlay=overlay=="help"?"":"help";return;}
-  if(overlay=="bag"&&world.CanLearn&&k is 49 or 50 or 97 or 98){
-   if(world.Learn(k is 49 or 97?Village.Strength:Village.Carpentry))Save();
-   return;
-  }
   if(overlay!=""){
    if(k==13&&overlay=="life"){world.Next();Save();}
    if(k==13&&overlay=="menu"){Save();PostQuitMessage(0);}
@@ -70,6 +66,7 @@ class App {
    case 71:world.Drop();break;
    case 77:overlay="map";break;
    case 73:overlay="bag";break;
+   case 75:overlay="skills";break;
    case 76:overlay="life";break;
   }
   if(turn!=world.Turn)Save();
@@ -89,7 +86,6 @@ class App {
      GetClientRect(h,out var r);
      int mx=(int)(l&65535)*1280/Math.Max(1,r.r),my=(int)((l>>16)&65535)*800/Math.Max(1,r.b);
      hover=view.Pick(mx,my);
-     if(m==513&&overlay=="bag"&&view.PickSkill(mx,my) is string skill){if(world.Learn(skill))Save();InvalidateRect(h,0,false);return 0;}
      if(m==513&&hover is P p&&overlay==""&&world.Use(p))Save();
      return 0;
     case 15:

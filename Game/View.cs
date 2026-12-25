@@ -99,32 +99,40 @@ partial class View {
    if(ylog>672)break;
    ylog=Wrap(984,ylog,msg,260,16,ylog==464?Paper:Muted)+9;
   }
-  R(980,742,290,50,Ink);Text(984,755,v.CanLearn?"I   Выбрать навык":"I   Вещи     L   Смена героя",16,Gold);
+  R(980,742,290,50,Ink);Text(984,755,"I  Вещи     K  Навыки     L  Смена",16,Gold);
   var sel=hover??v.Nearby();
   string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null||v.Workable(h))?"   ·   "+v.Verb(h):""):"Осмотрись. Подойди к предмету вплотную.";
   Text(23,717,hint,18,Paper,918);
   Text(23,757,"WASD   Идти      E   "+(v.Nearby() is P q2?v.Verb(q2):"Действие")+"      Пробел   Ждать      G   Бросить меч      Esc   Меню",16,Green,920);
   if(popup!=""||v.HP==0)Overlay(v,v.HP==0?"dead":popup);
  }
- static readonly string[] Skills=["1   Сила — уносишь 5 древесины вместо 3","2   Плотницкое дело — каждое следующее дерево даёт 2 древесины"];
- readonly List<(int top,int bottom,int choice)> choices=[];
- // Номер навыка под курсором в открытых вещах.
- public string? PickSkill(int x,int y){
-  foreach(var c in choices)if(x>=272&&x<1008&&y>=c.top&&y<c.bottom)return c.choice==0?Village.Strength:Village.Carpentry;
-  return null;
- }
  static string[] Bag(Village v){
   var hero=v.World.Hero;
-  string skill=hero.Skill switch{Village.Strength=>"Навык: Сила, уносишь 5 древесины",Village.Carpentry=>"Навык: Плотницкое дело, дерево даёт 2 древесины",_=>v.CanLearn?"Очко навыка: 1. Нажми 1 или 2 либо щёлкни. Выбор один на всю жизнь.":"Навык: нет, очко даёт первое срубленное дерево"};
-  return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",skill,..v.CanLearn?Skills:[],
+  return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",
    (v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
    $"Волков убито: {v.Kills}     Замечено краж: {v.Thefts}     Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)];
  }
+ // Характеристики и только те навыки, которых герой уже коснулся.
+ void Growth(Life hero){
+  var s=hero.Stats;
+  Text(284,168,$"Сила {s.Strength}       Ловкость {s.Dexterity}       Интеллект {s.Intelligence}       Восприятие {s.Perception}",18);
+  Text(284,196,$"Груз от силы и атлетики: {hero.Load} древесины. Прочие характеристики пока не действуют.",16,Muted,720);
+  int y=234;
+  foreach(var info in Skills.All){
+   if(!hero.Skills.TryGetValue(info.Id,out var p))continue;
+   string perk=info.Perks.LastOrDefault(x=>x.Level<=p.Practice).Text??"",next=info.Perks.FirstOrDefault(x=>x.Level==p.Practice+1).Text??"пока без бонуса";
+   bool done=p.Practice>=info.Cap;int need=Progress.Need(p.Practice);
+   Text(284,y,info.Name,18,Gold);Text(490,y+1,$"практика {p.Practice}   ·   теория {p.Theory}",16);Text(740,y+1,perk,16,Green,264);
+   R(284,y+27,704,6,Edge);R(284,y+27,done?704:704*p.Exp/need,6,done?Green:Gold);
+   Text(284,y+38,done?"Знакомое дело больше не учит. Нужна работа сложнее.":$"Опыт {p.Exp} / {need}, {info.Deed} +{info.Exp}{(p.Theory>p.Practice?" и ускорение от теории":"")}   ·   Уровень {p.Practice+1}: {next}",16,Muted,720);
+   y+=80;
+  }
+  if(y==234)Wrap(284,y,"Навыки растут от дела. Добудь руду, скуй топор, сруби дерево или положи настил.",705,18,Paper);
+ }
  void Overlay(Village v,string kind){
-  choices.Clear();
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
-  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","skills"=>"Развитие героя","reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
   Text(283,119,title,26,Gold);
   if(kind=="map"){
    for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
@@ -137,19 +145,18 @@ partial class View {
    }
    Frame(276+v.Player.X*12,181+v.Player.Y*12,20,20,0xffffff);
    Text(280,618,"Белый — ты   ·   Золото — руда и меч   ·   Бирюза — сердце и колокол",16);
-  }else{
+  }else if(kind=="skills")Growth(v.World.Hero);
+  else{
    string[] lines=kind switch{
     "dead"=>["Мир сохранит следы твоей жизни.","Вещи остались на земле. Могила отмечена крестом.","Enter   Начать следующую жизнь     Esc   Выйти"],
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Создать новую деревню"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Сменить героя"],
     "bag"=>Bag(v),
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E. Навык — через I.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь. K — навыки.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;
-    int top=y,choice=kind=="bag"&&v.CanLearn?Array.IndexOf(Skills,l):-1;
-    y=Wrap(284,y,l,705,18,choice<0?Paper:Gold)+19;
-    if(choice>=0){Frame(272,top-9,736,y-top-2,Edge);choices.Add((top-9,y-11,choice));}
+    y=Wrap(284,y,l,705,18,Paper)+19;
    }
   }
   if(kind!="dead")Text(284,656,"Esc   Назад",16,Green);
