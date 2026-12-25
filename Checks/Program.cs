@@ -869,3 +869,46 @@ v.Wield(Items.Axe);v=Reload(v);Meet(v,"guard");Check(v.Say(v.Folks.First(n=>n.Ro
 v=Village.New();foreach(var n in v.Folks.Where(n=>n.Shop!=null)){n.Shop!.Goods.RemoveAll(s=>s.Id is Items.Vest or Items.Pack);n.Shop.Money=7;}
 var stall=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();stall["Version"]=4;v=FromJson(stall.ToJsonString());
 Check(v.Upgraded&&Bran(v).Shop is {Money:7}&&Bran(v).Shop!.Count(Items.Vest,0)==1&&Zhdan(v).Shop!.Count(Items.Pack,0)==1&&Json(Reload(v))==Json(v),"shops of 0.6 get gear once");
+// Характеристики, бой, уклонение и торговля.
+Village Natured(string nature,params string[] traits)=>Village.New(new("wanderer","unknown",traits){Nature=nature});
+Check(!new Build(){Nature="other"}.Valid&&Origins.Natures.All(n=>new Build(){Nature=n.Id}.Valid)&&Origins.Natures.Select(n=>n.Id).Distinct().Count()==Origins.Natures.Length,"nature is chosen from the list");
+Check(Natured("strong").World.Hero is {Load:4,Sense:3,Evasion:0,Boost:50}&&Natured("nimble").World.Hero is {Load:2,Evasion:20,Sense:5}&&Natured("keen").World.Hero is {Load:3,Sense:9,Boost:30}&&Natured("bookish").World.Hero is {Load:2,Boost:100}&&Natured("even").World.Hero is {Load:3,Sense:5,Evasion:0,Boost:50},"every stat has an exact effect");
+Check(Json(Natured("even"))==Json(Village.New())&&Json(Reload(Natured("nimble")))==Json(Natured("nimble"))&&Reload(Natured("nimble")).World.Hero.Evasion==20,"plain hero is unchanged, stats survive reload");
+v=Natured("nimble");v.Next();Check(v.World.Hero.Stats is {Dexterity:8,Strength:8},"heir has his own nature");
+// Восприятие: внимательный замечает волка раньше, чем тот его, обычный — позже.
+Village Spy(string nature){var x=Natured(nature);var w=x.Folks.First(n=>n.Role=="wolf");foreach(var n in x.Folks.Where(n=>n.Role=="wolf"&&n!=w))n.Hp=0;x.Player=w.At+new P(-8,0);return x;}
+Check(Spy("keen").Threats.Count==1&&Spy("keen").Warning.Contains("восток, шагов 8")&&Spy("keen").Warning.Contains("ещё не чует")&&Spy("even").Threats.Count==0&&Spy("even").Warning=="","keen eye warns before the wolf wakes");
+// Схватка на одном месте: опыт только за настоящую победу и пережитое нападение.
+Village Duel(Village x,int hp,int turn=0){
+ foreach(var n in x.Folks.Where(n=>n.Role=="wolf").Skip(1))n.Hp=0;
+ var w=x.Folks.First(n=>n.Role=="wolf");w.Hp=hp;x.Player=w.At+Village.Dir.First(d=>x.Passable(w.At+d));x.Turn=turn;return x;
+}
+void Fight(Village x){var w=x.Folks.First(n=>n.Role=="wolf");while(w.Hp>0&&x.HP>0)x.Use(w.At);}
+v=Duel(Village.New(),2);Fight(v);
+Check(v.HP==9&&Lvl(v,Skills.Melee)==1&&v.Damage==2&&v.World.Hero.Skills[Skills.Dodge] is {Practice:0,Exp:5},"one real fight teaches to strike");
+string wise=Grown(v);v.Player=spotA;for(int i=0;i<5;i++)v.Wait();v.Use(spotA+new P(1,0));v.Step(new(5,5));Check(Grown(v)==wise,"empty blows and waiting teach nothing");
+v=Duel(Village.New(),99);v.World.Hero.Give(Items.Axe,1);for(int i=0;i<3;i++)v.Wait();
+Check(Lvl(v,Skills.Dodge)==1&&v.World.Hero.Evasion==10&&Lvl(v,Skills.Melee)==0,"survived bites teach to dodge");
+v=Village.New();for(int i=0;i<40;i++){v.World.Hero.Progress(Skills.Melee).Train(10,Skills.Info(Skills.Melee).Cap);v.World.Hero.Progress(Skills.Dodge).Train(5,Skills.Info(Skills.Dodge).Cap);v.World.Hero.Progress(Skills.Trading).Train(5,Skills.Info(Skills.Trading).Cap);}
+Check(v.Damage==3&&v.World.Hero.Evasion==20&&Lvl(v,Skills.Trading)==2,"field skills stop at their caps");
+// Случай повторяется после загрузки и близок к обещанной доле.
+v=Duel(Natured("nimble"),99);var rerun=Reload(v);v.HP=rerun.HP=10;
+for(int i=0;i<9;i++){v.Wait();rerun.Wait();}
+Check(Json(v)==Json(rerun)&&v.HP is >0 and <10,"luck is the same after reload");
+int slips=0;for(int t=0;t<500;t++){var x=Duel(Natured("nimble"),99,t*2);x.Wait();if(x.HP==10)slips++;}
+Check(slips is >=70 and <=130,$"twenty percent is close to twenty: {slips} of 500");
+// Новичок и специалист на одном отрезке: волк на пути, одинаковое оружие.
+(double hp,double turns) Average(Func<Village> who){double sum=0,time=0;for(int t=0;t<40;t++){var x=Duel(who(),12,t*7);x.World.Hero.Give(Items.Club,1);x.World.Hero.Hand=Items.Club;Fight(x);sum+=x.HP;time+=x.Turn-t*7;}return (sum/40,time/40);}
+Village Veteran(){var x=Natured("nimble");x.World.Hero.Progress(Skills.Melee).Practice=2;x.World.Hero.Progress(Skills.Dodge).Practice=2;return x;}
+var green=Average(()=>Village.New());var expert=Average(Veteran);
+Check(expert.hp>green.hp+1.5&&expert.turns<green.turns,$"same fight: novice keeps {green.hp:0.0} hp in {green.turns:0.0} turns, veteran {expert.hp:0.0} in {expert.turns:0.0}");
+// Торговля: опыт за первую значимую сделку с товаром, обратная продажа и мелочь не учат.
+v=Village.New();v.World.Hero.Money=40;v.World.Hero.Wood=2;Meet(v,"smith");v.Deal(Bran(v),true,Items.Vest,0,1);
+Check(v.World.Hero.Skills[Skills.Trading].Exp==5,"first big deal teaches");
+Meet(v,"smith");v.Deal(Bran(v),false,Items.Vest,0,1);Meet(v,"smith");v.Deal(Bran(v),true,Items.Vest,0,1);v=Reload(v);
+Meet(v,"sawyer");v.Deal(Zhdan(v),false,Items.Wood,0,1);Check(v.World.Hero.Skills[Skills.Trading] is {Practice:0,Exp:5},"reselling the same thing and small change teach nothing");
+Meet(v,"sawyer");v.Deal(Zhdan(v),true,Items.Pack,0,1);
+Check(Lvl(v,Skills.Trading)==1&&v.Price(Bran(v),true,Items.Axe,1)==13&&v.Price(Zhdan(v),true,Items.Board,0)==2&&v.Price(Bran(v),false,Items.Ore,0)==3&&v.Terms(Bran(v)).Contains("дешевле на 1"),"trader pays less for dear goods only");
+foreach(var x in moods)x.World.Hero.Progress(Skills.Trading).Practice=2;
+Check(moods.All(x=>Market.All.Where(t=>t.Sells>0).All(b=>Market.All.Where(t=>t.Buys>0&&t.Id==b.Id&&t.Quality==b.Quality).All(t=>
+ x.Price(x.Folks.First(n=>n.Role==b.Role),true,b.Id,b.Quality)>x.Price(x.Folks.First(n=>n.Role==t.Role),false,t.Id,t.Quality)))),"skilled trader has no endless profit");

@@ -184,7 +184,17 @@ public sealed partial class Village : IJsonOnDeserialized {
  // Оружие: вещь в руке, иначе «Заря», иначе кулаки.
  [JsonIgnore] public string Weapon=>World.Hero.Hand is string id?Items.Info(id).Name:Armed?"Заря":"Кулаки";
  [JsonIgnore] public int Damage=>Might(World.Hero);
- int Might(Life who)=>who.Hand is string id?Items.Info(id).Damage:Armed?4:1;
+ int Might(Life who)=>(who.Hand is string id?Items.Info(id).Damage:Armed?4:1)+Math.Min(2,who.Level(Skills.Melee));
+ // Хищники, которых герой заметил, ближние первыми.
+ [JsonIgnore] public List<Being> Threats=>HP<=0?[]:Folks.Where(a=>a.Role=="wolf"&&a.Hp>0&&a.At.Dist(Player)<=World.Hero.Sense).OrderBy(a=>a.At.Dist(Player)).ToList();
+ [JsonIgnore] public string Warning{get{
+  if(Threats.FirstOrDefault() is not Being a)return "";
+  int dx=a.At.X-Player.X,dy=a.At.Y-Player.Y,far=a.At.Dist(Player);
+  string side=Math.Abs(dx)>=Math.Abs(dy)?dx>0?"восток":"запад":dy>0?"юг":"север";
+  return $"{a.Name}: {side}, шагов {far}{(far<7?". Он тебя чует":". Он тебя ещё не чует")}";
+ }}
+ // Случай зависит только от хода, жизни и места нападающего, поэтому загрузка его не меняет.
+ bool Lucky(Being a,int percent)=>Noise(Turn*13+a.At.X,a.At.Y*17+Id,28)%100<percent;
  [JsonIgnore] public bool Carry=>Heart==null&&!Restored;
  [JsonIgnore] public int Id=>World.Lives.Count-1;
  [JsonIgnore] public int Room=>World.Hero.Load;
@@ -372,7 +382,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   switch(a.Role){
    case "wolf":
     a.Hp-=Damage;Add("Удар · "+a.Name+" · осталось сил: "+Math.Max(0,a.Hp));
-    if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
+    if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");Practice(Skills.Melee);}break;
    case "guard":
     if(Wanted&&Armed){
      GiveBack(a);
@@ -615,10 +625,13 @@ public sealed partial class Village : IJsonOnDeserialized {
    }
    if(a.Role=="guard"&&Wanted||a.Role=="wolf"&&dist<7){
     if(dist==1){
-     int hit=a.Role=="guard"?2:1;bool soft=World.Hero.Armor>0&&World.Hero.Struck++%2==0;
+     bool wild=a.Role=="wolf";
+     if(Lucky(a,World.Hero.Evasion)){Add(a.Name+" промахивается: ты уходишь от удара.");if(wild)Practice(Skills.Dodge);continue;}
+     int hit=wild?1:2;bool soft=World.Hero.Armor>0&&World.Hero.Struck++%2==0;
      if(soft)hit=Math.Max(0,hit-World.Hero.Armor);
      HP=Math.Max(0,HP-hit);Add(a.Name+" наносит удар. "+(hit>0?"-"+hit+" здоровья.":"")+(soft?(hit>0?" ":"")+"Стёганка смягчила его.":""));
      if(HP==0){Die();break;}
+     if(wild)Practice(Skills.Dodge);
     }else if(now%3!=0||a.Role=="guard"&&Thefts>=2)Walk(a,Player);
     continue;
    }

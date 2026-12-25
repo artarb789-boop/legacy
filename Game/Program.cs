@@ -187,6 +187,9 @@ class App {
    world.Wear(Items.Vest);world.Wield(Items.Axe);kit.Wood=5;world.Player=new(16,25);world.PutDown(Items.Wood,0,1);kit.Wood=5;view.OpenBag();view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,13);view.BagKey(world,40);Shot("GearFull");
    overlay="trade";world=Village.New();world.World.Hero.Money=9;zhdan=world.Folks.First(n=>n.Role=="sawyer");world.Player=zhdan.At+new P(0,1);view.OpenTrade(zhdan);view.TradeKey(world,40);Shot("GearBuy");
    overlay="";world.World.Hero.Give(Items.Vest,1);world.World.Hero.Give(Items.Pack,1);world.Player=new(16,24);world.PutDown(Items.Vest,0,1);world.Player=new(15,24);world.PutDown(Items.Pack,0,1);world.Player=new(16,25);world.World.Hero.Give(Items.Vest,1);world.Wear(Items.Vest);Shot("GearGround");
+   world=Village.New(new Build("miner","sawmill",Origins.QuickLearner,Origins.WeakBack){Nature="keen"});kit=world.World.Hero;foreach(var id in new[]{Skills.Melee,Skills.Dodge,Skills.Trading,Skills.Smithing,Skills.Woodcutting,Skills.Athletics})kit.Progress(id).Train(12,2);overlay="skills";Shot("Growth");
+   overlay="";world.Player=world.Folks.First(n=>n.Role=="wolf").At+new P(-8,0);Shot("Threat");
+   overlay="create";view.Creation=new(){Name="Мира"};view.Creation.Pick(1,3);view.Creation.Pick(2,2);view.Creation.Pick(3,2);Shot("CreateNature");
    overlay="";return;
   }
   try{

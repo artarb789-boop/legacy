@@ -89,6 +89,9 @@ partial class View {
    Mark(Regions.PassSign,"В Соль-Дол",Green);Mark(Regions.Fork,"Развилка");Mark(Regions.AditSign,"Штольня");Mark(Regions.Journal,"Журнал");
   }
   foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
+  // Замеченная угроза: рамка на клетке и строка над картой.
+  foreach(var n in v.Threats)Frame(SX(n.At),SY(n.At),40,40,Red);
+  if(v.Warning is var alarm&&alarm!=""){int w=Text(0,0,alarm,16,draw:false);R(480-w/2-10,668,w+20,28,Ink);Frame(480-w/2-10,668,w+20,28,Red);Text(480-w/2,672,alarm,16,Red);}
   R(0,0,W,64,Ink);R(960,0,320,H,Ink);R(0,704,960,96,Ink);
   R(0,62,W,2,Edge);R(960,64,2,736,Edge);
   Text(24,13,"Н А С Л Е Д И Е",26,Gold);Text(315,21,v.Town?"СОЛЬ-ДОЛ    /    ЖЕЛЕЗНЫЙ ТРАКТ":"ЖЕЛЕЗНЫЙ ПЕРЕВАЛ",16,Muted);
@@ -128,19 +131,19 @@ partial class View {
  // Характеристики и только те навыки, которых герой уже коснулся.
  void Growth(Life hero){
   var s=hero.Stats;
-  Text(284,168,$"Сила {s.Strength}       Ловкость {s.Dexterity}       Интеллект {s.Intelligence}       Восприятие {s.Perception}",18);
-  Text(284,196,$"Мест в сумке: {hero.Load}. Кроме силы, характеристики пока не действуют.",16,Muted,720);
-  int y=234;
+  var facts=new[]{("Сила "+s.Strength,"мест в сумке "+hero.Load),("Ловкость "+s.Dexterity,"уклонение "+hero.Evasion+"%"),("Интеллект "+s.Intelligence,"теория: опыт +"+hero.Boost+"%"),("Восприятие "+s.Perception,"замечает за "+hero.Sense)};
+  for(int i=0;i<4;i++){Text(284+i*180,164,facts[i].Item1,18);Text(284+i*180,190,facts[i].Item2,16,Muted,176);}
+  int y=226;
   foreach(var info in Skills.All){
    if(!hero.Skills.TryGetValue(info.Id,out var p))continue;
    string perk=info.Perks.LastOrDefault(x=>x.Level<=p.Practice).Text??"",next=info.Perks.FirstOrDefault(x=>x.Level==p.Practice+1).Text??"пока без бонуса";
    bool done=p.Practice>=info.Cap;int need=Progress.Need(p.Practice);
-   Text(284,y,info.Name,18,Gold);Text(490,y+1,$"практика {p.Practice}   ·   теория {p.Theory}",16);Text(740,y+1,perk,16,Green,264);
-   R(284,y+27,704,6,Edge);R(284,y+27,done?704:704*p.Exp/need,6,done?Green:Gold);
-   Text(284,y+38,done?"Знакомое дело больше не учит. Нужна работа сложнее.":$"Опыт {p.Exp} / {need}, {info.Deed} +{info.Exp}{(p.Theory>p.Practice?" и ускорение от теории":"")}   ·   Уровень {p.Practice+1}: {next}",16,Muted,720);
-   y+=80;
+   Text(284,y,info.Name,16,Gold);Text(470,y,$"практика {p.Practice}   ·   теория {p.Theory}",16);Text(700,y,perk,16,Green,296);
+   R(284,y+23,704,4,Edge);R(284,y+23,done?704:704*p.Exp/need,4,done?Green:Gold);
+   Text(284,y+29,done?"Знакомое дело больше не учит. Нужна работа сложнее.":$"Опыт {p.Exp} / {need}, {info.Deed} +{info.Exp}{(p.Theory>p.Practice?" и бонус теории":"")}   ·   Уровень {p.Practice+1}: {next}",14,Muted,720);
+   y+=53;
   }
-  if(y==234)Wrap(284,y,"Навыки растут от дела. Добудь руду, скуй топор, сруби дерево или положи настил.",705,18,Paper);
+  if(y==226)Wrap(284,y,"Навыки растут от дела. Добудь руду, скуй топор, сруби дерево или положи настил.",705,18,Paper);
  }
  void Overlay(Village v,string kind){
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
@@ -155,6 +158,7 @@ partial class View {
     if(v.Spot(q,Village.Altar)||q==v.Relic)c=0x45ffee;
     if(v.TileAt(q) is 'W' or 'G' or 'U'||!v.Town&&v.TileAt(q)=='S')c=Green;
     if(v.At(q)?.Role=="old")c=0xff81fc;
+    if(v.At(q) is Being foe&&v.Threats.Contains(foe))c=Red;
     R(284+x*9,166+y*9,9,9,c);
    }
    Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
@@ -169,6 +173,7 @@ partial class View {
     Note("Зелёный","указатели, северный ведёт в Соль-Дол",Green);Note("Золото","журнал в штольне",Gold);
     Note("Запад","долгая сухая тропа, волк",Paper);Note("Восток","короткий путь через ручей",Paper);Note("Розовый","прежний герой",0xff81fc);
    }
+   if(v.Threats.Count>0)Note("Красный","замеченный хищник",Red);
    // Подсказка о вещах, оставленных в другой местности.
    string way=v.Town?"через южные ворота":"по указателю на севере";
    if(v.SwordAt is string sa&&sa!=v.Map)Note("Меч",Regions.Get(sa).Where+", "+way,Gold);
