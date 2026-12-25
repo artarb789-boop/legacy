@@ -51,6 +51,9 @@ public sealed class Village : IJsonOnDeserialized {
  public List<string> Journal {get;set;}=[];
  public List<P> Graves {get;set;}=[];
  public HashSet<P> Stumps {get;set;}=[];
+ public HashSet<P> Planks {get;set;}=[];
+ // Куда герой шагнул или попытался шагнуть последним. Направляет E, когда рядом несколько клеток воды.
+ public P Facing {get;set;}
  public int Turn {get;set;}
  public int HP {get;set;}=10;
  public int Ore {get;set;}
@@ -122,10 +125,10 @@ public sealed class Village : IJsonOnDeserialized {
  }
  public static bool Open(P p)=>" .+:,c".Contains(Tile(p));
  // Tile и Open описывают исходную карту. Игра, осмотр и отрисовка берут клетку с учётом изменений мира.
- public char TileAt(P p)=>Stumps.Contains(p)?'s':Tile(p);
- public bool Passable(P p)=>TileAt(p)=='s'||Open(p);
+ public char TileAt(P p)=>Stumps.Contains(p)?'s':Planks.Contains(p)?'n':Tile(p);
+ public bool Passable(P p)=>TileAt(p) is 's' or 'n'||Open(p);
  public static bool Edge(P p)=>p.X<1||p.Y<1||p.X>=W-1||p.Y>=H-1;
- public bool Workable(P p)=>TileAt(p) is 'F' or 'T'&&!Edge(p);
+ public bool Workable(P p)=>TileAt(p) is 'F' or 'T' or '~'&&!Edge(p);
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
   if(p==Player)return World.Hero.Name+" · ты";
@@ -133,19 +136,22 @@ public sealed class Village : IJsonOnDeserialized {
   if(p==Sword)return "Клинок «Заря» · урон 4";
   if(p==Heart)return "Сердце шагохода";
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?" · древесина +"+Yield:" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?" · древесина +"+Yield:" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
   foreach(var p in spots)if(p==Sword||p==Heart||p==Altar||p==Mine)return p;
   foreach(var p in spots)if(At(p)!=null||Graves.Contains(p))return p;
-  foreach(var p in spots)if(Workable(p))return p;
+  if(Workable(Player+Facing))return Player+Facing;
+  foreach(var p in spots)if(Workable(p)&&TileAt(p)!='~')return p;
+  // На мосту и настиле вода с нескольких сторон, поэтому там нужна сторона взгляда.
+  if(TileAt(Player) is not ('+' or 'n'))foreach(var p in spots)if(Workable(p))return p;
   return null;
  }
- public string Verb(P p)=>p==Sword?(p==Table&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Heart?"Забрать сердце":p==Mine?"Добыть руду":p==Altar?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":Graves.Contains(p)?"Осмотреть":TileAt(p)=='F'?"Сковать топор":TileAt(p)=='T'?"Срубить":"Осмотреть";
+ public string Verb(P p)=>p==Sword?(p==Table&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Heart?"Забрать сердце":p==Mine?"Добыть руду":p==Altar?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":Graves.Contains(p)?"Осмотреть":TileAt(p)=='F'?"Сковать топор":TileAt(p)=='T'?"Срубить":TileAt(p)=='~'?"Положить настил · 1 древесина":"Осмотреть";
  public bool Step(P d){
   if(HP<=0||!Dir.Contains(d))return false;
-  var next=Player+d;
+  var next=Player+d;Facing=d;
   if(At(next) is Being a){
    if(a.Role=="wolf")return Use(next);
    Add(a.Name+" рядом. Нажми E или щёлкни по персонажу.");return false;
@@ -154,7 +160,8 @@ public sealed class Village : IJsonOnDeserialized {
   Player=next;Advance();return true;
  }
  public bool Use(P p){
-  if(p.Dist(Player)>1||HP<=0)return false;
+  if(HP<=0)return false;
+  if(p.Dist(Player)>1){if(TileAt(p)=='~')Add("Настил кладут на соседнюю клетку воды, по прямой.");return false;}
   if(p==Sword){
    if(p==Table&&!Legal&&Ore>0){Ore--;Legal=true;World.Hero.Habits[3]++;Add("Бран принял руду. Меч теперь твой.");}
    if(p==Table&&!Legal){
@@ -197,7 +204,8 @@ public sealed class Village : IJsonOnDeserialized {
   }else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(TileAt(p)=='F'){if(!Forge())return false;}
   else if(TileAt(p)=='T'){if(!Chop(p))return false;}
-  else return false;
+  else if(TileAt(p)=='~'){if(!Lay(p))return false;}
+  else{if(TileAt(p)=='n'&&p!=Player)Add("Настил здесь уже лежит.");return false;}
   Advance();return true;
  }
  void Reminisce(Being a){if(!Wanted&&a.Recall(Id) is Memory m)Add(Story(a,m));}
@@ -223,6 +231,11 @@ public sealed class Village : IJsonOnDeserialized {
   Stumps.Add(p);hero.Wood+=Yield;Add($"Дерево срублено. Древесина: {hero.Wood} из {Room}.");
   if(!hero.Felled){hero.Felled=true;Add("Получено очко навыка. Нажми I и выбери.");}
   return true;
+ }
+ bool Lay(P p){
+  var hero=World.Hero;
+  if(hero.Wood<1){Add("Для настила нужна 1 древесина. Сруби дерево топором.");return false;}
+  Planks.Add(p);hero.Wood--;Add($"Настил уложен. Древесина: {hero.Wood} из {Room}.");return true;
  }
  // Выбор навыка не занимает хода и делается один раз за жизнь.
  public bool Learn(string skill){
@@ -291,7 +304,7 @@ public sealed class Village : IJsonOnDeserialized {
    Folks.Add(new Being{Name=old.Name,Role="old",At=Player,Home=Player,Old=idx});
   }
   int i=Id+1;World.Retire(Names[i%Names.Length]+(i>=8?" "+(i/8+1):""),0);
-  HP=10;Ore=0;Wanted=false;
+  HP=10;Ore=0;Wanted=false;Facing=default;
   Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Passable(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
   Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");
  }
