@@ -50,6 +50,7 @@ public sealed class Village : IJsonOnDeserialized {
  public List<Being> Folks {get;set;}=[];
  public List<string> Journal {get;set;}=[];
  public List<P> Graves {get;set;}=[];
+ public HashSet<P> Stumps {get;set;}=[];
  public int Turn {get;set;}
  public int HP {get;set;}=10;
  public int Ore {get;set;}
@@ -72,6 +73,10 @@ public sealed class Village : IJsonOnDeserialized {
  [JsonIgnore] public bool Armed=>Sword==null&&TakenBy<0;
  [JsonIgnore] public bool Carry=>Heart==null&&!Restored;
  [JsonIgnore] public int Id=>World.Lives.Count-1;
+ public const string Strength="strength",Carpentry="carpentry";
+ [JsonIgnore] public int Room=>World.Hero.Skill==Strength?5:3;
+ [JsonIgnore] public int Yield=>World.Hero.Skill==Carpentry?2:1;
+ [JsonIgnore] public bool CanLearn=>HP>0&&World.Hero.Felled&&World.Hero.Skill=="";
  [JsonIgnore] public string Goal=>HP<=0?"Enter — начать новую жизнь":Restored?"Колокол снова звучит. Попробуй сменить героя.":Carry?"Верни сердце к колоколу в деревне.":Armed?"За мостом на востоке найди сердце в руинах.":TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
  public static Village New(){
   var v=new Village();
@@ -116,6 +121,11 @@ public sealed class Village : IJsonOnDeserialized {
   return n<159?'T':n<201?'o':' ';
  }
  public static bool Open(P p)=>" .+:,c".Contains(Tile(p));
+ // Tile и Open описывают исходную карту. Игра, осмотр и отрисовка берут клетку с учётом изменений мира.
+ public char TileAt(P p)=>Stumps.Contains(p)?'s':Tile(p);
+ public bool Passable(P p)=>TileAt(p)=='s'||Open(p);
+ public static bool Edge(P p)=>p.X<1||p.Y<1||p.X>=W-1||p.Y>=H-1;
+ public bool Workable(P p)=>TileAt(p) is 'F' or 'T'&&!Edge(p);
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
   if(p==Player)return World.Hero.Name+" · ты";
@@ -123,15 +133,16 @@ public sealed class Village : IJsonOnDeserialized {
   if(p==Sword)return "Клинок «Заря» · урон 4";
   if(p==Heart)return "Сердце шагохода";
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  return Tile(p) switch{'T'=>Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>"Горн",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Edge(p)?" · край леса":World.Hero.Axe?" · древесина +"+Yield:" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>"Быстрая река",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
   foreach(var p in spots)if(p==Sword||p==Heart||p==Altar||p==Mine)return p;
   foreach(var p in spots)if(At(p)!=null||Graves.Contains(p))return p;
+  foreach(var p in spots)if(Workable(p))return p;
   return null;
  }
- public string Verb(P p)=>p==Sword?(p==Table&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Heart?"Забрать сердце":p==Mine?"Добыть руду":p==Altar?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":"Осмотреть";
+ public string Verb(P p)=>p==Sword?(p==Table&&!Legal?(Ore>0?"Обменять руду на меч":"Украсть меч"):"Взять меч"):p==Heart?"Забрать сердце":p==Mine?"Добыть руду":p==Altar?(Carry?"Установить сердце":"Осмотреть колокол"):At(p)?.Role=="wolf"?"Ударить":At(p)!=null?"Говорить":Graves.Contains(p)?"Осмотреть":TileAt(p)=='F'?"Сковать топор":TileAt(p)=='T'?"Срубить":"Осмотреть";
  public bool Step(P d){
   if(HP<=0||!Dir.Contains(d))return false;
   var next=Player+d;
@@ -139,7 +150,7 @@ public sealed class Village : IJsonOnDeserialized {
    if(a.Role=="wolf")return Use(next);
    Add(a.Name+" рядом. Нажми E или щёлкни по персонажу.");return false;
   }
-  if(!Open(next))return false;
+  if(!Passable(next))return false;
   Player=next;Advance();return true;
  }
  public bool Use(P p){
@@ -156,7 +167,7 @@ public sealed class Village : IJsonOnDeserialized {
    Origin=World.Hero.Name+" · ход "+Turn;Sword=null;
   }else if(p==Mine){
    if(Ore>0){Add("У тебя уже есть руда для обмена.");return false;}
-   Ore=1;Add("Ты добыл руду. Отнеси её на верстак кузнеца.");
+   Ore=1;Add("Ты добыл руду. Отнеси её на верстак кузнеца или к горну.");
   }else if(p==Heart){
    Heart=null;World.Key.Owner=Id;World.Key.History.Add(World.Hero.Name+" забирает сердце.");
    Add("В груди машины ещё есть тепло. Возвращайся к колоколу.");
@@ -184,6 +195,8 @@ public sealed class Village : IJsonOnDeserialized {
     default: HP=Math.Min(10,HP+4);Add("Яра перевязала раны. За переправой водятся волки.");break;
    }
   }else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
+  else if(TileAt(p)=='F'){if(!Forge())return false;}
+  else if(TileAt(p)=='T'){if(!Chop(p))return false;}
   else return false;
   Advance();return true;
  }
@@ -196,6 +209,26 @@ public sealed class Village : IJsonOnDeserialized {
   if(own)
    return $"Бран: «Помню ход {m.Turn}: кража меча — {again}твоих рук дело. "+(m.Closed>=0?$"Но на ходу {m.Closed} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
   return $"Бран: «Ход {m.Turn}, {again}кража меча. Вор — {name}, не ты. "+(m.Closed>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
+ }
+ bool Forge(){
+  if(World.Hero.Axe){Add("Топор уже при тебе. Руда не потрачена.");return false;}
+  if(Ore<1){Add("Для топора нужна 1 руда. Жила лежит на западе.");return false;}
+  Ore--;World.Hero.Axe=true;Add("Топор готов. Встань вплотную к дереву и нажми E.");return true;
+ }
+ bool Chop(P p){
+  var hero=World.Hero;
+  if(Edge(p)){Add("Это край леса. Здесь рубить нельзя.");return false;}
+  if(!hero.Axe){Add("Нужен топор. Его куют у горна из 1 руды.");return false;}
+  if(hero.Wood+Yield>Room){Add($"Не унести: дерево даст {Yield}, а древесины уже {hero.Wood} из {Room}.");return false;}
+  Stumps.Add(p);hero.Wood+=Yield;Add($"Дерево срублено. Древесина: {hero.Wood} из {Room}.");
+  if(!hero.Felled){hero.Felled=true;Add("Получено очко навыка. Нажми I и выбери.");}
+  return true;
+ }
+ // Выбор навыка не занимает хода и делается один раз за жизнь.
+ public bool Learn(string skill){
+  if(!CanLearn||skill is not (Strength or Carpentry))return false;
+  World.Hero.Skill=skill;
+  Add(skill==Strength?"Навык: Сила. Теперь ты уносишь 5 древесины.":"Навык: Плотницкое дело. Дерево даёт 2 древесины.");return true;
  }
  public void Wait(){if(HP>0){Waits++;Advance();}}
  public void Drop(){
@@ -213,7 +246,7 @@ public sealed class Village : IJsonOnDeserialized {
    }
    foreach(var d in Dir){
     var q=p+d;
-    if(!Open(q)||prev.ContainsKey(q)||q!=target&&(q==Player||At(q)!=null||q==Heart||q==Sword))continue;
+    if(!Passable(q)||prev.ContainsKey(q)||q!=target&&(q==Player||At(q)!=null||q==Heart||q==Sword))continue;
     prev[q]=p;todo.Enqueue(q);
    }
   }
@@ -259,7 +292,7 @@ public sealed class Village : IJsonOnDeserialized {
   }
   int i=Id+1;World.Retire(Names[i%Names.Length]+(i>=8?" "+(i/8+1):""),0);
   HP=10;Ore=0;Wanted=false;
-  Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Open(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
+  Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Passable(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
   Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");
  }
 }
