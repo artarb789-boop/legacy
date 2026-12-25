@@ -1,0 +1,10 @@
+bin/
+obj/
+build/
+*.ppm
+.vs/
+*.user
+.env
+.env.*
+village.json
+backup-*.json
