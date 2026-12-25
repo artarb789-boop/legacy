@@ -35,13 +35,26 @@ public sealed class Life : IJsonOnDeserialized {
     public int Wood {get;set;}
     public Stats Stats {get;set;}=new();
     public Dictionary<string,Progress> Skills {get;set;}=[];
+    // Биография выбирается один раз. В старых сохранениях её нет, и герой остаётся странником.
+    public string Profession {get;set;}=Origins.Wanderer;
+    public string Background {get;set;}=Origins.Unknown;
+    public List<string> Traits {get;set;}=[];
+    [JsonIgnore] public string Job=>(Origins.Professions.FirstOrDefault(p=>p.Id==Profession)??Origins.Professions[0]).Name;
+    int Sum(Func<Trait,int> part)=>Origins.Traits.Where(t=>Traits.Contains(t.Id)).Sum(part);
+    [JsonIgnore] public int Boost=>50+Sum(t=>t.Boost);
+    // Вызывается только при рождении героя: загрузка бонусы не повторяет.
+    public void Begin(Build build){
+        Profession=build.Profession;Background=build.Background;Traits=[..build.Traits];
+        if(Origins.Professions.First(p=>p.Id==Profession).Skill is string craft){var p=Progress(craft);p.Practice=1;p.Theory=1;}
+        if(Origins.Backgrounds.First(b=>b.Id==Background).Skill is string lore){var p=Progress(lore);p.Theory=Math.Min(Legacy.Progress.Max,p.Theory+1);}
+    }
     public int Level(string skill)=>Skills.TryGetValue(skill,out var p)?p.Practice:0;
     public Progress Progress(string skill){
         if(!Skills.TryGetValue(skill,out var p))Skills[skill]=p=new();
         return p;
     }
     // Сколько древесины уносит герой и сколько умеет взять с одного дерева.
-    [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics)));
+    [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics))+Sum(t=>t.Load));
     [JsonIgnore] public int Yield=>Level(Legacy.Skills.Woodcutting)>0?2:1;
     // Разовый выбор навыка из прежней версии. После загрузки переходит в Skills, в новый JSON не пишется.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? Felled {get;set;}

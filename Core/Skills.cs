@@ -16,10 +16,11 @@ public sealed class Progress {
  // Опыт для перехода с этого уровня на следующий.
  public static int Need(int level)=>10*(level+1);
  // Дело выше своего потолка ничему не учит. Возвращает число новых уровней.
- public int Train(int exp,int cap){
+ // boost — на сколько процентов опережающая теория ускоряет опыт. Округление вверх, чтобы малая прибавка не пропадала.
+ public int Train(int exp,int cap,int boost=50){
   cap=Math.Min(cap,Max);
   if(exp<=0||Practice>=cap)return 0;
-  if(Theory>Practice)exp+=(exp+1)/2;
+  if(Theory>Practice)exp+=(exp*boost+99)/100;
   int was=Practice;Exp+=exp;
   while(Practice<cap&&Exp>=Need(Practice)){Exp-=Need(Practice);Practice++;}
   if(Practice>=cap)Exp=0;

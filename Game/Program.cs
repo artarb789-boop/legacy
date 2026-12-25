@@ -41,17 +41,37 @@ class App {
  static void Save(){
   File.WriteAllText(file+".tmp",JsonSerializer.Serialize(world));File.Move(file+".tmp",file,true);
  }
+ static void Create(string from){
+  view.Creation=new(){From=from,Name=from is "first" or "reset"?Village.Names[0]:world.Heir};overlay="create";
+ }
+ // Единственное место, где выбор превращается в новую жизнь.
+ static void Begin(){
+  var c=view.Creation;
+  if(c.From is "first" or "reset"){
+   if(File.Exists(file))File.Copy(file,Path.Combine(folder,"backup-"+DateTime.Now.Ticks+".json"));
+   world=Village.New(c.Build);
+  }else world.Next(c.Build);
+  overlay="";hover=null;Save();
+ }
+ static void CreateKey(int k){
+  switch(k){
+   case 13:Begin();break;
+   case 27:if(view.Creation.From=="first")PostQuitMessage(0);else overlay="";break;
+   case 87:case 38:view.Creation.Move(0,-1);break;
+   case 83:case 40:view.Creation.Move(0,1);break;
+   case 65:case 37:view.Creation.Move(-1,0);break;
+   case 68:case 39:view.Creation.Move(1,0);break;
+  }
+ }
  static void Key(int k){
-  if(world.HP==0){if(k==13){world.Next();Save();}else if(k==27)PostQuitMessage(0);return;}
+  if(overlay=="create"){CreateKey(k);return;}
+  if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
   if(k==113&&overlay=="menu"){overlay="reset";return;}
-  if(k==13&&overlay=="reset"){
-   if(File.Exists(file))File.Copy(file,Path.Combine(folder,"backup-"+DateTime.Now.Ticks+".json"));
-   world=Village.New();overlay="";Save();return;
-  }
+  if(k==13&&overlay=="reset"){Create("reset");return;}
   if(k==112){overlay=overlay=="help"?"":"help";return;}
   if(overlay!=""){
-   if(k==13&&overlay=="life"){world.Next();Save();}
+   if(k==13&&overlay=="life"){Create("life");return;}
    if(k==13&&overlay=="menu"){Save();PostQuitMessage(0);}
    overlay="";return;
   }
@@ -85,6 +105,11 @@ class App {
     case 512:case 513:
      GetClientRect(h,out var r);
      int mx=(int)(l&65535)*1280/Math.Max(1,r.r),my=(int)((l>>16)&65535)*800/Math.Max(1,r.b);
+     if(overlay=="create"){
+      hover=null;
+      if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
+      return 0;
+     }
      hover=view.Pick(mx,my);
      if(m==513&&hover is P p&&overlay==""&&world.Use(p))Save();
      return 0;
@@ -113,6 +138,7 @@ class App {
   try{
    Directory.CreateDirectory(folder);
    if(File.Exists(file))world=JsonSerializer.Deserialize<Village>(File.ReadAllText(file))??throw new InvalidDataException();
+   else Create("first");
    SetProcessDPIAware();
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage03",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");

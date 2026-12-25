@@ -354,3 +354,52 @@ v=Chosen("carpentry",1);Check(v.World.Hero is {Load:3,Yield:2,Wood:1}&&Cut(v,tre
 Check(!Json(v).Contains("Felled")&&!Json(v).Contains("\"Skill\"")&&Grown(Reload(Reload(v)))==Grown(v),"choice migrates once");
 v.Next();v=Reload(v);Check(v.World.Hero.Yield==1&&v.World.Lives[0].Yield==2,"migrated skill stays with its life");
 v=Chosen("",1);Check(v.World.Hero.Skills[Skills.Woodcutting] is {Practice:0,Exp:5},"unspent point becomes felling experience");
+// Создание героя.
+v=Village.New();v.World.Hero.Begin(new());
+Check(Json(v)==Json(Village.New())&&v.World.Hero is {Job:"Странник",Skills.Count:0,Load:3,Boost:50,Traits.Count:0},"quick start is plain wanderer");
+var sets=Enumerable.Range(0,16).Select(n=>Origins.Traits.Where((_,i)=>(n>>i&1)==1).Select(t=>t.Id).ToArray()).Where(Origins.Allowed).ToArray();
+Check(sets.Length==3&&sets.Length==Origins.TraitSets.Length&&Origins.TraitSets.All(Origins.Allowed)&&Origins.Allowed([Origins.StrongBack,Origins.SlowLearner])&&Origins.Allowed([Origins.QuickLearner,Origins.WeakBack]),"only none or good with bad");
+Check(!Origins.Allowed([Origins.StrongBack,Origins.WeakBack])&&!Origins.Allowed([Origins.QuickLearner,Origins.SlowLearner])&&!Origins.Allowed([Origins.StrongBack,Origins.StrongBack])&&!Origins.Allowed([Origins.StrongBack,"other"]),"opposites, doubles and unknown traits refused");
+Check(Origins.Professions.Select(k=>k.Id).Concat(Origins.Backgrounds.Select(k=>k.Id)).Concat(Origins.Traits.Select(k=>k.Id)).Distinct().Count()==Origins.Professions.Length+Origins.Backgrounds.Length+Origins.Traits.Length,"origin ids are unique");
+Life Born(Build k)=>Village.New(k).World.Hero;
+Check(Born(new("smith","smithy")).Skills[Skills.Smithing] is {Practice:1,Theory:2,Exp:0}&&Born(new("smith")).Skills[Skills.Smithing] is {Practice:1,Theory:1},"background theory comes after profession");
+var mixed=Born(new("miner","sawmill"));
+Check(mixed.Skills.Count==2&&mixed.Skills[Skills.Mining] is {Practice:1,Theory:1}&&mixed.Skills[Skills.Carpentry] is {Practice:0,Theory:1}&&mixed.Load==3,"background gives no practice");
+Check(Born(new("woodcutter")).Yield==2&&Born(new("wanderer","unknown",Origins.StrongBack,Origins.SlowLearner)) is {Load:4,Boost:25}&&Born(new("wanderer","unknown",Origins.QuickLearner,Origins.WeakBack)) is {Load:2,Boost:100},"origin effects are exact");
+Progress Ahead(int boost,int exp){var k=new Progress{Theory=2};k.Train(exp,3,boost);return k;}
+Check(Ahead(100,4).Exp==8&&Ahead(50,4).Exp==6&&Ahead(25,4).Exp==5&&Ahead(25,1).Exp==2&&Ahead(100,1).Exp==2,"traits change only speed-up, small gains stay");
+var level=new Progress();level.Train(4,3,100);Check(level.Exp==4,"quick learner needs theory ahead");
+// Недопустимый выбор и предпросмотр не трогают мир.
+v=AtRiver(2);v.Use(wet[0]);string held=Json(v);
+Check(!v.Next(new("king"))&&!v.Next(new("miner","unknown",Origins.StrongBack))&&Json(v)==held,"bad choice changes nothing");
+var preview=new Life();preview.Begin(new("smith","smithy"));Check(v.Heir=="Мира"&&Json(v)==held,"preview changes nothing");
+// Добровольная смена: два тёзки с разными биографиями и одна деревня.
+string first=Grown(v);int clock=v.Turn;v.Stumps.Add(trees[0]);
+Check(v.Next(new("miner","mining_town",Origins.StrongBack,Origins.SlowLearner))&&v.Turn==clock&&v.World.Lives.Count==2&&v.World.Hero.Name=="Мира","choice begins one life");
+Check(v.Planks.Contains(wet[0])&&v.Stumps.Contains(trees[0])&&System.Text.Json.JsonSerializer.Serialize(v.World.Lives[0].Skills)==first&&v.World.Lives[0].Job=="Странник","village and former life stay");
+string born=Grown(v);v=Reload(Reload(v));
+Check(Grown(v)==born&&v.World.Hero is {Job:"Шахтёр",Background:"mining_town",Load:4,Boost:25}&&v.World.Hero.Skills[Skills.Mining] is {Practice:1,Theory:2},"reload adds no bonus");
+v.Next(new("carpenter"));
+Check(v.World.Hero is {Job:"Плотник",Load:3,Traits.Count:0}&&!v.World.Hero.Skills.ContainsKey(Skills.Mining)&&v.World.Lives[1].Job=="Шахтёр","two changes in a row keep biographies apart");
+var elder=v.Folks.Last(n=>n.Role=="old");
+Check(v.Describe(elder.At).EndsWith("прежний герой, шахтёр"),"former hero shows profession");
+for(int i=0;i<6;i++)v.Next(new(i%2==0?"smith":"woodcutter"));
+Check(v.World.Lives[0].Name=="Ивар"&&v.World.Hero.Name=="Ивар 2"&&v.World.Lives[0].Job=="Странник"&&v.World.Hero.Job=="Лесоруб","namesakes have own origins");
+// Гибель: отмена выбора не воскрешает, новая жизнь одна.
+v=AtRiver(0);v.HP=1;v.Folks[1].At=west+new P(0,1);v.Wanted=true;v.Wait();
+Check(v.HP==0&&!v.Next(new("king"))&&v.HP==0&&v.World.Lives.Count==1&&v.Next(new("smith"))&&v.HP==10&&v.World.Lives.Count==2&&v.Graves.Count==1,"death ends in one chosen life");
+// Старый JSON без биографии.
+v=Smithed();plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();
+foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Profession","Background","Traits"})life!.AsObject().Remove(key);
+Check(Json(FromJson(plainOld.ToJsonString()))==Json(v),"save without biography stays neutral");
+// Любой допустимый герой сам строит переправу.
+foreach(var job in Origins.Professions)foreach(var past in Origins.Backgrounds)foreach(var set in Origins.TraitSets){
+ v=Village.New(new(job.Id,past.Id,set));foreach(var n in v.Folks)if(n.Role=="wolf")n.Hp=0;
+ bool done=Trek(v,p=>p.Dist(Village.Mine)==1)&&v.Use(Village.Mine)&&Trek(v,p=>p.Dist(forge)==1)&&v.Use(forge);
+ for(int trip=0;done&&v.Planks.Count<3&&trip<3;trip++){
+  while(v.World.Hero.Wood<v.Room&&v.World.Hero.Wood<3)if(!Fell(v)){done=false;break;}
+  while(done&&v.World.Hero.Wood>0&&v.Planks.Count<3){var spot=wet[v.Planks.Count];done=Trek(v,p=>p.Dist(spot)==1)&&v.Use(spot);}
+ }
+ if(!done||!Trek(v,p=>p==east))throw new Exception($"no bridge: {job.Id} {past.Id} {string.Join("+",set)}");
+}
+Check(true,"all sixty origins cross the river");
