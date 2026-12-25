@@ -196,7 +196,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(HeartAt is string h&&h!=Map)return $"Сердце осталось {Regions.Get(h).Where}. Выход — южные ворота.";
   if(Armed)return "За мостом на востоке найди сердце в руинах.";
   if(SwordAt is string s&&s!=Map)return (TakenBy>=0?"Прежний герой с мечом остался ":"Меч остался ")+Regions.Get(s).Where+". Выход — южные ворота.";
-  return TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
+  return TakenBy>=0?"Прежний герой носит меч. Поговори с ним.":Sword!=Table?"Меч остался на земле. М — карта.":Paid?"Меч оплачен. Забери его со стола в кузнице.":Ore>0?"Отдай руду кузнецу или обменяй у стола.":"Найди меч в кузнице к северу. Руда лежит на западе.";
  }}
  public static Village New(Build? build=null){
   build??=new();if(!build.Valid)throw new ArgumentException("build");
@@ -348,6 +348,8 @@ public sealed partial class Village : IJsonOnDeserialized {
     World.Here.Trust+=3;Wanted=false;Add("Колокол ожил. Стража простила тебя. Деревня запомнит это.");}
    else{Add(Restored?"На бронзе высечено имя спасителя.":"Гнездо пусто. Следы волокуши ведут на восток.");return false;}
   }else if(At(p) is Being a){
+   // Повторная просьба о купленном клинке ничего не стоит.
+   if(a.Role=="smith"&&Paid&&Ore>0){Add("Бран: «Клинок уже твой. Забирай его со стола».");return false;}
    Meet(a);
   }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count);
   else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
@@ -371,7 +373,8 @@ public sealed partial class Village : IJsonOnDeserialized {
      GiveBack(a);
     }else{Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");Reminisce(a);}break;
    case "smith":
-    if(Ore>0&&Stocked&&Refusal==""){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
+    if(Unsold==""){Legal=true;Ore--;Add("Бран: «Забирай клинок со стола. Мы в расчёте».");}
+    else if(Paid)Add("Бран: «Клинок уже твой. Забирай его со стола».");
     else Add("Бран: «Принеси руду с запада. Иногда я ухожу к реке».");
     Reminisce(a);break;
    case "old":

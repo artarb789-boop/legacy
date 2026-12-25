@@ -21,7 +21,7 @@ partial class View {
   else if(v.Spot(q,Village.Mine)){if(v.World.Hero.Fits(Items.Ore)==0)why="Для руды нет места.";}
   else if(v.Spot(q,Village.Altar)){if(!v.Carry)label="";}
   else if(v.At(q) is Being a){
-   if(a.Role=="smith"&&v.Ore>0&&v.Sword==Village.Table&&v.Town&&!v.Wanted&&!v.Grudge)label="Отдать 1 руду за меч";
+   if(a.Role=="smith"&&v.Unsold=="")label="Отдать 1 руду за меч";
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
    if(a.Role=="old"&&v.TakenBy==a.Old)label="Поговорить и получить меч";
    if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";

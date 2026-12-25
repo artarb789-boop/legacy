@@ -59,6 +59,8 @@ static class ActionChecks {
   Check(u.TalkClick(v,300,400,false)==(true,false)&&v.Ore==0&&v.Legal&&v.Turn==1);
   u.OpenTalk(v,smith);u.TalkKey(v,38);Check(u.TalkKey(v,13)==(false,true));
   v=Village.New();v.Ore=1;smith=v.Folks.First(n=>n.Role=="smith");v.Player=smith.At+new P(0,1);u.OpenActions(smith.At,400,300,v);Check(u.Choose(v)&&v.Legal&&v.Turn==1);
+  // Оплаченный меч: ПКМ больше не предлагает сделку, первым пунктом остаётся бесплатный разговор.
+  v.Ore=1;v.Player=smith.At+new P(0,1);u.OpenActions(smith.At,400,300,v);Check(!u.Choose(v)&&u.Request=="talk"&&v.Ore==1&&v.Turn==1);u.Request="";
   Console.WriteLine("PASS actions");
  }
 }
