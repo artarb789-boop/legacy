@@ -32,10 +32,19 @@ partial class View {
  for(int i=0;i<9;i++)D(N(40),j+2+N(6),N(12),1,Mix(c,0x311820,54));
  }
  if(t=='+'){int j=p.Y==18?0:34;D(0,j,40,6,0x40251e);D(0,j+1,40,3,0xba814e);D(1,j,5,6,0x684235);}
+ }else if(t=='n'){
+ // Свежие доски поперёк брёвен, в щелях видна вода. Постоянный мост темнее и с перилами.
+ Array.Fill(b,0x19424a);
+ foreach(int j in new[]{7,28}){D(0,j,40,5,0x4a2f20);D(0,j,40,1,0x8a6038);}
+ for(int i=0;i<40;i+=8){
+ int top=1+N(3),h=36-N(3),c=Mix(0xb98a4e,0xe6c487,N(150));
+ D(i+1,top,6,h,c);D(i+1,top,1,h,Mix(c,0xffe9b8,110));D(i+6,top,1,h,0x6b4527);
+ D(i+3,9,2,2,0x4a2f20);D(i+3,30,2,2,0x4a2f20);D(i+2,13+N(12),3,1,Mix(c,0x4a2f20,80));
+ }
  }else if(t=='~'){
  Array.Fill(b,0x19424a);
  for(int i=0;i<38;i++)D(N(40),N(40),3+N(17),1+N(3),Mix(0x133645,0x38827c,N(164)));
- foreach(int s in new[]{-1,1})if(map.TileAt(p+new P(s,0))!='~'){
+ foreach(int s in new[]{-1,1})if(map.TileAt(p+new P(s,0)) is not ('~' or 'n')){
  for(int j=0;j<40;j+=4){int w=3+N(5),u=s<0?0:40-w;D(u,j,w,4,0x438982);D(u,j,w-2,3,0x286261);}
  }
  }else{

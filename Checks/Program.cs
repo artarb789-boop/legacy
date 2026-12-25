@@ -259,3 +259,67 @@ var plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(Smithed()))!.AsObject();
 foreach(var life in plainOld["World"]!["Lives"]!.AsArray())foreach(var key in new[]{"Axe","Wood","Felled","Skill"})life!.AsObject().Remove(key);
 v=FromJson(plainOld.ToJsonString());
 Check(v.Stumps.Count==0&&v.World.Hero is {Axe:false,Wood:0,Felled:false,Skill:""}&&!v.CanLearn,"save before axe loads empty");
+// Переправа из настила.
+// Путь героя по проходимым клеткам без постоянного моста, с ожиданием встречных.
+bool Trek(Village x,Func<P,bool> goal){
+ for(int guard=0;guard<400&&x.HP>0;guard++){
+  if(goal(x.Player))return true;
+  var prev=new Dictionary<P,P>{{x.Player,x.Player}};var todo=new Queue<P>();todo.Enqueue(x.Player);P? end=null;
+  while(end==null&&todo.TryDequeue(out var p))foreach(var q in Village.Dir.Select(k=>p+k)){
+   if(!x.Passable(q)||x.TileAt(q)=='+'||x.At(q)!=null||!prev.TryAdd(q,p))continue;
+   if(goal(q)){end=q;break;}
+   todo.Enqueue(q);
+  }
+  if(end is not P n){x.Wait();continue;}
+  while(prev[n]!=x.Player)n=prev[n];
+  x.Step(new(n.X-x.Player.X,n.Y-x.Player.Y));
+ }
+ return false;
+}
+bool Fell(Village x){
+ var wood=trees.Where(p=>x.TileAt(p)=='T'&&p.X<Village.River(p.Y)).ToHashSet();
+ return Trek(x,p=>Village.Dir.Any(k=>wood.Contains(p+k)))&&x.Use(Village.Dir.Select(k=>x.Player+k).First(wood.Contains));
+}
+int row=Enumerable.Range(22,10).First(y=>Village.Open(new(Village.River(y)-2,y))&&Village.Open(new(Village.River(y)+2,y)));
+P west=new(Village.River(row)-2,row),east=new(Village.River(row)+2,row),right=new(1,0);
+P[] wet=[west+right,west+right+right,east+new P(-1,0)];
+Village AtRiver(int wood){var x=Smithed();x.World.Hero.Wood=wood;x.Player=west;x.Facing=default;return x;}
+v=AtRiver(0);
+Check(wet.All(p=>v.TileAt(p)=='~'&&!v.Passable(p))&&v.Nearby()==wet[0]&&v.Verb(wet[0])=="Положить настил · 1 древесина","water shows cost before action");
+Check(Refused(v,wet[0])&&v.Planks.Count==0,"no wood, no plank, no turn");
+v=AtRiver(3);Check(Refused(v,wet[1])&&v.Planks.Count==0,"no plank from afar");
+still=v.Turn;Check(v.Use(v.Nearby()!.Value)&&v.Turn==still+1&&v.World.Hero.Wood==2&&v.TileAt(wet[0])=='n'&&v.Passable(wet[0])&&v.Describe(wet[0])=="Настил"&&Village.Tile(wet[0])=='~',"plank costs one wood and one turn");
+Check(Refused(v,wet[0])&&v.Planks.Count==1,"repeated click is free");
+Check(v.Step(right)&&v.Nearby()==wet[1],"on plank E aims forward");
+v.Step(new(0,-1));Check(v.Player==wet[0]&&v.Nearby()==wet[0]+new P(0,-1),"blocked step turns aim");
+v.Step(right);Check(v.Use(v.Nearby()!.Value)&&v.Step(right)&&v.Use(wet[2])&&v.World.Hero.Wood==0&&v.Step(right)&&v.Step(right)&&v.Player==east,"bridge built from its own end");
+v=AtRiver(3);v.Player=new(Village.River(18),18);v.Facing=right;
+Check(v.Nearby()==null&&!v.Use(v.Player+right)&&v.TileAt(v.Player+right)=='+'&&v.World.Hero.Wood==3,"old bridge is not replaced");
+Check(!v.Use(new(16,18))&&v.Planks.Count==0,"land is not replaced");
+v=AtRiver(3);v.Folks[2].At=west+new P(0,1);v.Facing=right;Check(v.Nearby()==v.Folks[2].At,"person outranks water");
+v.Folks[2].At=new(12,20);v.Sword=west;Check(v.Nearby()==west,"sword outranks water");
+v=AtRiver(1);v.Use(wet[0]);v=Reload(v);
+Check(v.Planks.SetEquals([wet[0]])&&v.TileAt(wet[0])=='n',"unfinished bridge survives reload");
+foreach(var skill in new[]{Village.Strength,Village.Carpentry}){
+ v=Smithed();v.Player=Village.Spawn;int trips=0;
+ Check(Fell(v)&&v.Learn(skill),"first tree on foot, "+skill);
+ while(v.World.Hero.Wood<3&&Fell(v))trips++;
+ Check(trips==(skill==Village.Strength?2:1)&&Trek(v,p=>p==west),"wood for bridge, "+skill);
+ foreach(var p in wet){v.Use(p);v.Step(right);}
+ Check(Trek(v,p=>p==east)&&v.World.Hero.Wood==0&&v.Planks.Count==3,"village to far bank without old bridge, "+skill);
+}
+v=Smithed();v.Player=Village.Spawn;
+for(int i=0;i<3;i++){Fell(v);var next1=wet[i];Trek(v,p=>p.Dist(next1)==1);v.Use(next1);if(i<2)Trek(v,p=>p==Village.Spawn);}
+Check(v.Planks.Count==3&&Trek(v,p=>p==east),"bridge finished in three trips without skill");
+v.Next();v=Reload(v);
+Check(v.Planks.SetEquals(wet)&&v.World.Hero.Wood==0&&Trek(v,p=>p==east),"heir crosses same bridge");
+v=AtRiver(1);v.Use(wet[0]);v.HP=1;v.Folks[1].At=west+new P(0,1);v.Wanted=true;v.Wait();
+Check(v.HP==0&&!v.Use(wet[1]),"dead hero builds nothing");
+v.Next();Check(v.Planks.Contains(wet[0]),"plank survives death");
+foreach(bool built in new[]{false,true}){
+ v=AtRiver(0);if(built)foreach(var p in wet)v.Planks.Add(p);
+ var beast=v.Folks.First(n=>n.Role=="wolf");beast.Hp=5;beast.At=east;v.Turn=0;v.Wait();
+ Check((beast.At==wet[2])==built,built?"NPC path uses planks":"NPC path avoids water");
+}
+plainOld=System.Text.Json.Nodes.JsonNode.Parse(Json(Smithed()))!.AsObject();plainOld.Remove("Planks");plainOld.Remove("Facing");
+v=FromJson(plainOld.ToJsonString());Check(v.Planks.Count==0&&wet.All(p=>v.TileAt(p)=='~'),"save before planks adds nothing");

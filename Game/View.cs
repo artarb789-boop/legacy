@@ -47,6 +47,8 @@ partial class View {
  }
  public void Draw(Village v,int tick,P? hover,string popup){
   map=v;
+  // Клетка воды, на которую E положит настил.
+  P? target=v.Nearby() is P near&&v.TileAt(near)=='~'?near:null;
   var p=v.Player;X=Math.Clamp(p.X-11,0,Village.W-24);Y=Math.Clamp(p.Y-8,0,Village.H-16);
   int SX(P q)=>(q.X-X)*40;int SY(P q)=>(q.Y-Y)*40+64;
   Array.Fill(Pixels,Ink);
@@ -63,6 +65,7 @@ partial class View {
    }
    if(q==v.Heart||q==Village.Altar&&v.Restored){R(x+14,y+8,12,22,0x58dbc5);R(x+10,y+13,20,12,Green);R(x+17,y+11,5,14,Paper);}
    if(q==hover)Frame(x,y,40,40,q.Dist(p)<=1?Gold:Muted);
+   else if(hover==null&&q==target)Frame(x,y,40,40,Gold);
   }
   foreach(var n in v.Folks.Where(n=>n.Hp>0))Sprite(SX(n.At),SY(n.At),n.Role,tick);
   if(v.HP>0)Sprite(SX(p),SY(p),"me",tick);
@@ -126,7 +129,7 @@ partial class View {
   if(kind=="map"){
    for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
     var q=new P(x,y);
-    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,_=>0x506349};
+    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,_=>0x506349};
     if(q==v.Sword||q==Village.Mine)c=Gold;
     if(q==Village.Altar||q==v.Heart)c=0x45ffee;
     if(v.At(q)?.Role=="old")c=0xff81fc;
@@ -141,7 +144,7 @@ partial class View {
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Сменить героя"],
     "bag"=>Bag(v),
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E. Навык — через I.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E. Навык — через I.","Древесина — настил. Шагни к воде и нажми E.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;
     int top=y,choice=kind=="bag"&&v.CanLearn?Array.IndexOf(Skills,l):-1;
