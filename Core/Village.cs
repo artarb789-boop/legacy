@@ -17,6 +17,8 @@ public sealed class Theft {
  public int Life {get;set;}
  public int Turn {get;set;}
  public int Returned {get;set;}=-1;
+ // Жизни, которым Бран уже напомнил об этой краже в её нынешнем состоянии.
+ public List<int> Heard {get;set;}=[];
 }
 public sealed class Village {
  public const int W=51,H=35;
@@ -145,7 +147,7 @@ public sealed class Village {
      if(a.Hp<=0){Kills++;World.Hero.Habits[0]++;Add("Зверь повержен.");}break;
     case "guard":
      if(Wanted&&Armed){
-      if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft theft)theft.Returned=Turn;
+      if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft theft){theft.Returned=Turn;theft.Heard.Clear();}
       Sword=Table;Wanted=false;Add("Ты вернул меч. Стражник отступил.");}
      else Add("Лев: «Есть руда — бери клинок. Без неё я тебя задержу».");break;
     case "smith":
@@ -161,13 +163,15 @@ public sealed class Village {
   else return false;
   Advance();return true;
  }
- // Своя кража важнее чужой. Без замеченных краж Бран молчит.
+ // Своя кража важнее чужой. Каждая жизнь слышит о последнем событии один раз, к старым записям Бран не возвращается.
  string? Recall(){
-  if(SmithMemory.LastOrDefault(t=>t.Life==Id) is Theft own)
-   return $"Бран: «Помню ход {own.Turn}: кража меча — твоих рук дело. "+(own.Returned>=0?$"Но на ходу {own.Returned} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
-  if(SmithMemory.LastOrDefault() is Theft past)
-   return $"Бран: «Ход {past.Turn}, кража меча. Вор — {World.Lives[past.Life].Name}, не ты. "+(past.Returned>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
-  return null;
+  var t=SmithMemory.LastOrDefault(x=>x.Life==Id)??SmithMemory.LastOrDefault();
+  if(t==null||t.Heard.Contains(Id))return null;
+  t.Heard.Add(Id);
+  string again=SmithMemory.First(x=>x.Life==t.Life)!=t?"снова ":"";
+  if(t.Life==Id)
+   return $"Бран: «Помню ход {t.Turn}: кража меча — {again}твоих рук дело. "+(t.Returned>=0?$"Но на ходу {t.Returned} ты возвращаешь клинок».":"Клинок ко мне не вернулся».");
+  return $"Бран: «Ход {t.Turn}, {again}кража меча. Вор — {World.Lives[t.Life].Name}, не ты. "+(t.Returned>=0?"Клинок мне вернули».":"Клинок ко мне не вернулся».");
  }
  public void Wait(){if(HP>0){Waits++;Advance();}}
  public void Drop(){
