@@ -64,6 +64,9 @@ class App {
   }
  }
  static void Key(int k){
+  if(view.Focus!=null){
+   if(k==27)view.Focus=null;else if(k==38||k==40)view.Cycle();else if(k==13&&view.Choose(world))Save();return;
+  }
   if(overlay=="create"){CreateKey(k);return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
@@ -102,12 +105,22 @@ class App {
       lastKey=Environment.TickCount64;Key((int)w);
      }
      InvalidateRect(h,0,false);return 0;
-    case 512:case 513:
+    case 516:case 512:case 513:
      GetClientRect(h,out var r);
      int mx=(int)(l&65535)*1280/Math.Max(1,r.r),my=(int)((l>>16)&65535)*800/Math.Max(1,r.b);
      if(overlay=="create"){
       hover=null;
       if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
+      return 0;
+     }
+     if(m==516){
+      if(view.Focus!=null)view.Focus=null;
+      else if(world.HP>0&&overlay==""&&view.Pick(mx,my) is P cell){view.OpenActions(cell,mx,my);hover=null;}
+      return 0;
+     }
+     if(view.Focus!=null){
+      view.Point(mx,my);
+      if(m==513){if(view.ActionAt(mx,my)<0)view.Focus=null;else if(view.Choose(world))Save();}
       return 0;
      }
      hover=view.Pick(mx,my);
@@ -118,6 +131,7 @@ class App {
      try{
       GetClientRect(h,out var size);
       view.Draw(world,tick,hover,overlay);
+      view.DrawActions(world);
       StretchDIBits(dc,0,0,size.r,size.b,0,0,1280,800,view.Pixels,[40,1280,-800,2097153,0,0,0,0,0,0],0,0x00CC0020);
      }finally{EndPaint(h,ps);Marshal.FreeHGlobal(ps);}
      return 0;
@@ -127,11 +141,12 @@ class App {
  }
  static void Fail(Exception e){if(failed)return;failed=true;MessageBoxW(0,e.ToString(),"Наследие",16);}
  static void Shot(string name){
-  view.Draw(world,1,null,overlay);
+  view.Draw(world,1,null,overlay);view.DrawActions(world);
   using var f=File.Create(name+".ppm");f.Write("P6\n1280 800\n255\n"u8);
   foreach(int c in view.Pixels){f.WriteByte((byte)(c>>16));f.WriteByte((byte)(c>>8));f.WriteByte((byte)c);}
  }
  static void Main(string[] args){
+  if(args.Contains("--check-actions")){ActionChecks.Run();return;}
   if(args.Contains("--render")){
    Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");return;
   }
@@ -143,7 +158,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.4",0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.4.1",0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);

@@ -9,7 +9,8 @@ partial class View {
  using var r=asm.GetManifestResourceStream("Legacy.art.bin")!;
  byte[] data=new byte[16*64*64*4];r.ReadExactly(data);return data;
  }
- void Stamp(int x,int y,int id,bool grey=false){
+ void Stamp(int x,int y,int id,bool grey=false,byte[]? source=null){
+ var art=source??this.art;
  int k=id*64*64*4;
  for(int j=0;j<64;j++)for(int i=0;i<64;i++,k+=4){
  int u=x+i-12,v=y+j-22;
@@ -24,7 +25,9 @@ partial class View {
  void D(int u,int v,int w,int h,int c){
  for(int j=Math.Max(v,0);j<Math.Min(40,v+h);j++)for(int i=Math.Max(u,0);i<Math.Min(40,u+w);i++)b[j*40+i]=c;}
  bool wood=Village.House(p);
- if((wood&&t!='#')||t=='+'){
+ int texture=Texture(p,t);
+ if(texture>=0)PaintTile(texture,b);
+ else if((wood&&t!='#')||t=='+'){
  Array.Fill(b,0x422b24);
  for(int j=0;j<40;j+=10){
  int c=Mix(0x76452f,0xc78a46,N(148));
@@ -74,6 +77,7 @@ partial class View {
  void Props(P q,int x,int y){
  int n=Village.Noise(q.X,q.Y);
  char t=map.TileAt(q);
+ if(t=='o'){ObjectTile(x,y,15);return;}
  if(t=='s'){
  R(x+11,y+24,19,9,0x2c2a1c);R(x+12,y+17,16,14,0x5b3a26);R(x+10,y+27,4,4,0x5b3a26);R(x+27,y+28,4,3,0x5b3a26);
  R(x+13,y+15,14,7,0xc99a5c);R(x+15,y+17,10,3,0x9a6b3c);R(x+18,y+18,4,1,0xe2bd80);
