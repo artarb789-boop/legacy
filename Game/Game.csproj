@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
 <TargetFramework>net8.0</TargetFramework><OutputType>WinExe</OutputType>
-<AssemblyName>Legacy</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
-</PropertyGroup><ItemGroup><ProjectReference Include="../Core/Core.csproj"/><EmbeddedResource Include="fonts.bin"/><EmbeddedResource Include="art.bin" LogicalName="Legacy.art.bin"/><EmbeddedResource Include="Tiles/terrain.rgba" LogicalName="Legacy.terrain"/><EmbeddedResource Include="Tiles/objects.rgba" LogicalName="Legacy.objects"/></ItemGroup></Project>
+<AssemblyName>Legacy</AssemblyName><Version>0.5.0</Version><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+</PropertyGroup><ItemGroup><ProjectReference Include="../Core/Core.csproj"/><EmbeddedResource Include="fonts.bin"/><EmbeddedResource Include="art.bin" LogicalName="Legacy.art.bin"/><EmbeddedResource Include="Tiles/terrain.rgba" LogicalName="Legacy.terrain"/><EmbeddedResource Include="Tiles/objects.rgba" LogicalName="Legacy.objects"/></ItemGroup><ItemGroup>
+<None Include="Playtest.cmd;../README.txt;../FONT.txt" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)"/>
+</ItemGroup></Project>
