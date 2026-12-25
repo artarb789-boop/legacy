@@ -25,7 +25,7 @@ partial class View {
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
    if(a.Role=="old"&&v.TakenBy==a.Old)label="Поговорить и получить меч";
    if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";
-   if(a.Role is "villager" or "guide"&&v.HP<10)label="Перевязать раны";
+   if(a.Role is "villager" or "guide"&&!v.Healthy)label="Перевязать раны";
    if(label=="Говорить")label="";
   }else if(v.Piles(q).Any()||v.Graves.Contains(q))label="";
   else switch(v.TileAt(q)){
