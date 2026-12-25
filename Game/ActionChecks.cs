@@ -40,6 +40,17 @@ static class ActionChecks {
   v.Ore=0;v.Step(new(0,-1));var heap=v.Player+new P(0,1);int now=v.Turn,left=v.Piles(heap).Single().Count;
   u.OpenActions(heap,400,300,v);u.Cycle(-1);Check(!u.Choose(v)&&v.Turn==now&&v.Journal[^1].Contains("руда ×"+left));
   u.OpenActions(heap,400,300,v);u.Cycle();Check(u.Choose(v)&&v.Turn==now+1&&v.Ore==1);
+  // Ремесло: обзор бесплатен, «Изготовить» открывает окно, работа стоит ход.
+  v=Village.New();v.Player=new(16,24);v.Ore=2;u.OpenCraft(v);
+  Check(u.CraftKey(v,13)==(false,false)&&u.CraftKey(v,40)==(false,false)&&u.CraftKey(v,38)==(false,false)&&u.CraftKey(v,27)==(false,true)&&v.Turn==0&&v.Ore==2);
+  v.Player=new(12,11);u.OpenActions(new(12,10),420,300,v);u.Cycle();Check(!u.Choose(v)&&u.Request=="craft"&&v.Turn==0);u.Request="";
+  Check(u.CraftKey(v,13)==(true,false)&&v.World.Hero.Axe&&v.Ore==1&&u.CraftClick(v,600,570,false)==(true,false)&&v.World.Hero.Count(Items.Axe)==2&&v.Turn==2);
+  v.Player=Village.Saw+new P(0,-1);v.World.Hero.Wood=1;u.OpenActions(Village.Saw,420,300,v);Check(!u.Choose(v)&&u.Request=="craft");u.Request="";
+  Check(u.CraftClick(v,300,190,false)==(false,false)&&u.CraftClick(v,600,570,false)==(false,false)&&u.CraftClick(v,300,225,false)==(false,false)&&u.CraftClick(v,600,570,false)==(true,false)&&v.World.Hero.Count(Items.Board)==2);
+  Check(u.CraftClick(v,10,10,false)==(false,true));
+  // Дубинка в окне вещей: первое действие — взять в руку.
+  v=Village.New();v.World.Hero.Give(Items.Club,1);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.Damage==2);
+  u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.Damage==1&&v.World.Hero.Count(Items.Club)==1);
   Console.WriteLine("PASS actions");
  }
 }

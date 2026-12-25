@@ -46,7 +46,9 @@ public sealed class Life : IJsonOnDeserialized {
     }
     public bool Lose(string id,int count,int quality){
         if(count<=0||Count(id,quality)<count)return false;
-        Items.First(s=>s.Same(id,quality)).Count-=count;Items.RemoveAll(s=>s.Count<=0);return true;
+        Items.First(s=>s.Same(id,quality)).Count-=count;Items.RemoveAll(s=>s.Count<=0);
+        if(Hand is string held&&Count(held)==0)Hand=null;
+        return true;
     }
     // Расход материала: сперва худшее качество.
     public bool Spend(string id,int count){
@@ -55,6 +57,8 @@ public sealed class Life : IJsonOnDeserialized {
         return true;
     }
     public void Set(string id,int count){int has=Count(id);if(count>has)Give(id,count-has);else Spend(id,has-count);}
+    // Что выбрано оружием вместо «Зари» и кулаков. Сама вещь остаётся в Items.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Hand {get;set;}
     // Занятое место в половинах.
     [JsonIgnore] public int Used=>Items.Sum(s=>s.Count*s.Info.Weight)-Items.Where(s=>s.Info.Tool).Select(s=>s.Info).Distinct().Sum(i=>i.Weight);
     // Сколько таких вещей ещё поместится.
@@ -85,7 +89,7 @@ public sealed class Life : IJsonOnDeserialized {
     }
     // Сколько мест в сумке и сколько умеет взять с одного дерева.
     [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics))+Sum(t=>t.Load));
-    [JsonIgnore] public int Yield=>Level(Legacy.Skills.Woodcutting)>0?2:1;
+    [JsonIgnore] public int Yield=>(Level(Legacy.Skills.Woodcutting)>0?2:1)+(Items.Any(s=>s.Id==Legacy.Items.Axe&&s.Quality>0)?1:0);
     // Разовый выбор навыка из прежней версии. После загрузки переходит в Skills, в новый JSON не пишется.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? Felled {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Skill {get;set;}

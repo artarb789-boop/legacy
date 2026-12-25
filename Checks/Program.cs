@@ -650,3 +650,51 @@ v=Smithed();v.World.Hero.Wood=2;v.HP=0;v.Player=new(16,30);v.Graves.Add(v.Player
 Check(Here(dead3,new(16,30),Items.Wood)==2&&Here(dead3,new(16,30),Items.Axe)==1&&dead3.Next()&&Total(dead3,Items.Wood)==2,"save made at death gives things back");
 v.Next();v.World.Lives[0].Axe=true;v.World.Lives[0].Wood=2;v.Ground.Clear();dead3=FromJson(Before(v));
 Check(Here(dead3,new(16,30),Items.Wood)==2&&Total(dead3,Items.Axe)==1&&Json(Reload(dead3))==Json(dead3),"things of the fallen lie at their grave once");
+// Ремесло.
+P saw=Village.Saw+new P(0,-1),anvil=new(12,11);
+int Bits(Village x,string id)=>x.World.Hero.Count(id);
+Village With(string job,int wood,P at){var x=Calm(Village.New(new(job)));x.World.Hero.Wood=wood;x.Player=at;return x;}
+Check(Crafts.All.Select(r=>r.Id).Distinct().Count()==Crafts.All.Length&&Crafts.All.All(r=>Items.Info(r.Item).Name!=""&&Items.Info(r.Input).Name!=""&&Skills.Info(r.Skill).Name!=""&&r.Cost>0&&r.Count>0),"recipes point at real things");
+v=With("wanderer",1,saw);still=v.Turn;
+Check(v.Craft("boards")&&v.Turn==still+1&&Bits(v,Items.Board)==2&&v.World.Hero.Wood==0&&v.World.Hero.Used==2,"wood becomes two boards in one turn");
+Village novice=v,skilled=With("carpenter",1,saw);
+Check(Crafts.Get("boards").Amount(skilled.World.Hero)==3&&skilled.Craft("boards")&&Bits(skilled,Items.Board)==3&&Bits(novice,Items.Board)==2,"carpenter saws three boards from the same wood");
+// Без станка, материала, инструмента и места ничего не меняется.
+v=With("wanderer",3,spotA);v.Ore=0;
+Check(Free(v,()=>v.Craft("boards"))&&Free(v,()=>v.Craft("axe"))&&Free(v,()=>v.Craft("club"))&&v.Block(Crafts.Get("boards")).Contains("распилочный стол"),"no station and no tool: nothing changes");
+v=With("wanderer",0,saw);Check(Free(v,()=>v.Craft("boards"))&&v.Block(Crafts.Get("boards")).Contains("древесина"),"no wood: nothing changes");
+v=With("carpenter",3,saw);string skillsWas=Grown(v);
+Check(v.World.Hero.Used==6&&Free(v,()=>v.Craft("boards"))&&Grown(v)==skillsWas&&v.Block(Crafts.Get("boards")).Contains("0,5"),"third board does not fit a full bag");
+Check(v.PutDown(Items.Wood,0,1)&&v.Craft("boards")&&v.World.Hero.Used==5,"one unit down and the work goes on");
+v=With("wanderer",3,saw);Check(v.Craft("boards")&&v.Craft("boards")&&v.Craft("boards")&&Bits(v,Items.Board)==6&&v.World.Hero.Used==6,"full bag of wood becomes a full bag of boards");
+// Ковка: быстрая ковка бережёт руду, окно куёт ещё, опыт растёт до потолка.
+v=Village.New();v.Player=anvil;v.Ore=3;
+Check(v.Use(forge)&&v.World.Hero.Axe&&v.World.Hero.Count(Items.Axe,0)==1&&Refused(v,forge)&&v.Ore==2,"quick forging still keeps spare ore");
+Check(v.Craft("axe")&&v.World.Hero.Count(Items.Axe,1)==1&&v.World.Hero.Items.Count(s=>s.Id==Items.Axe)==2&&v.World.Hero.Used==4,"second axe is fine and lies apart");
+v.Craft("axe");Check(Lvl(v,Skills.Smithing)==2&&v.World.Hero.Count(Items.Axe,1)==2&&v.World.Hero.Used==4,"repeated forging teaches");
+v.Ore=1;v.Craft("axe");Check(Lvl(v,Skills.Smithing)==2&&v.World.Hero.Progress(Skills.Smithing).Exp==0,"forging stops teaching at its cap");
+v=Reload(v);v.Player=spotA;Check(v.World.Hero.Count(Items.Axe,1)==3&&v.PutDown(Items.Axe,1,2)&&v.PutDown(Items.Axe,0,1)&&v.Piles(spotA).Count()==2&&v.World.Hero.Count(Items.Axe,1)==1,"qualities stay apart on the ground");
+v=Reload(v);Check(v.PickUp(spotA,Items.Axe,1,1)&&v.World.Hero.Count(Items.Axe,1)==2&&v.World.Hero.Count(Items.Axe,0)==0,"quality survives ground and reload");
+// Кузнец и странник: одна руда, разный топор и разное дерево.
+Village rough=With("wanderer",0,anvil),fine=With("smith",0,anvil);rough.Ore=fine.Ore=1;rough.Use(forge);fine.Use(forge);
+foreach(var x in new[]{rough,fine}){Near(x,trees[0]);x.Use(trees[0]);}
+Check(rough.World.Hero.Wood==1&&fine.World.Hero.Wood==2,"fine axe brings one more wood");
+// Дубинка: место любое, нужен топор. Меч при смене оружия не теряется и не удваивается.
+v=Smithed();v.World.Hero.Wood=2;v.Player=spotA;
+Check(v.Damage==1&&v.Craft("club")&&v.World.Hero is {Wood:0,Axe:true}&&Bits(v,Items.Club)==1&&v.Damage==1,"club is made in the field with an axe");
+Check(v.Wield(Items.Club)&&v.Damage==2&&v.Weapon=="Дубинка"&&Free(v,()=>v.Wield(Items.Club)),"club in hand beats fists");
+v.Legal=true;v.Player=new(15,14);
+Check(v.Use(Village.Table)&&v.Armed&&v.Damage==4&&Blades(v)==1,"taken blade goes to the hand");
+Check(v.Wield(Items.Club)&&v.Damage==2&&v.Armed&&Blades(v)==1&&Reload(v).Damage==2&&v.Wield(null)&&v.Damage==4&&Blades(v)==1,"swapping weapons keeps the only blade");
+v.Wield(Items.Club);v.Player=spotA;Check(v.PutDown(Items.Club,0,1)&&v.Damage==4&&v.PickUp(spotA,Items.Club,0,1)&&v.Damage==4&&Free(v,()=>v.Wield(Items.Axe)),"club put down frees the hand");
+v.Wield(Items.Club);v.Next();Check(v.Damage==1&&v.World.Hero.Hand==null&&Blades(v)==1&&!v.Armed,"heir starts with bare hands, blade stays with the former hero");
+v=Smithed();v.World.Hero.Give(Items.Club,1);v.Wield(Items.Club);var prey=v.Folks.First(n=>n.Role=="wolf");prey.Hp=8;prey.At=spotB;v.Player=spotA;v.Use(spotB);
+Check(prey.Hp==6,"club takes two from a wolf");
+v.HP=0;Check(Free(v,()=>v.Craft("club"))&&Free(v,()=>v.Wield(null)),"the dead do not work");
+// Оба пути на перевал: доски через ручей без топора и древесины, сухая тропа остаётся.
+v=With("wanderer",1,saw);v.Craft("boards");Calm(Out(v));
+Check(Trek(v,p=>p==new P(24,14))&&v.Verb(ford).EndsWith("1 доска")&&v.Use(ford)&&v.Step(new(0,1))&&v.Use(ford2)&&ToLog(v)&&!v.World.Hero.Axe&&Bits(v,Items.Board)==0,"one sawn log bridges the creek");
+v=AtRiver(1);v.World.Hero.Give(Items.Board,1);Check(v.Use(wet[0])&&v.World.Hero.Wood==1&&Bits(v,Items.Board)==0,"boards go before raw wood");
+v=AtRiver(0);v.World.Hero.Give(Items.Board,6);v.Use(wet[0]);Check(Lvl(v,Skills.Athletics)==1,"full load of boards trains like wood");
+v=Village.New();v.World.Hero.Give(Items.Board,2);v.World.Hero.Give(Items.Club,1);v.World.Hero.Give(Items.Axe,1,1);v.Player=spotA;v.HP=0;v.World.Hero.Died=0;v=FromJson(Json(v));
+Check(Bits(v,Items.Board)==2&&v.World.Hero.Count(Items.Axe,1)==1&&Json(Reload(v))==Json(v),"new things survive reload");
