@@ -46,6 +46,7 @@ partial class View {
   R(x-w/2-6,y,w+12,21,Ink);Text(x-w/2,y+1,s,14,color);
  }
  public void Draw(Village v,int tick,P? hover,string popup){
+  map=v;
   var p=v.Player;X=Math.Clamp(p.X-11,0,Village.W-24);Y=Math.Clamp(p.Y-8,0,Village.H-16);
   int SX(P q)=>(q.X-X)*40;int SY(P q)=>(q.Y-Y)*40+64;
   Array.Fill(Pixels,Ink);
@@ -85,7 +86,9 @@ partial class View {
   Text(984,154,v.Wanted?"РОЗЫСК":v.Restored?"ХРАНИТЕЛЬ":"СТРАННИК",14,v.Wanted?Red:Green);
   Text(984,191,"ПРИ СЕБЕ",14,Gold);
   Text(984,218,v.Armed?"Заря     ·     урон 4":"Кулаки     ·     урон 1",18);
-  Text(984,245,v.Carry?"Сердце шагохода":v.Ore>0?"Железная руда":"Сумка пуста",16,Muted);
+  bool loaded=v.Carry||v.Ore>0,axe=v.World.Hero.Axe;
+  if(loaded||!axe)Text(984,axe?241:245,v.Carry?"Сердце шагохода":v.Ore>0?"Железная руда":"Сумка пуста",16,Muted);
+  if(axe)Text(984,loaded?260:245,$"Топор     ·     древесина {v.World.Hero.Wood} / {v.Room}",16,Muted);
   R(984,282,266,1,Edge);Text(984,300,"ЦЕЛЬ",14,Gold);Wrap(984,327,v.Goal,258,18,Paper);
   R(984,418,266,1,Edge);Text(984,434,"СОБЫТИЯ",14,Gold);
   int ylog=464;
@@ -93,14 +96,29 @@ partial class View {
    if(ylog>672)break;
    ylog=Wrap(984,ylog,msg,260,16,ylog==464?Paper:Muted)+9;
   }
-  R(980,742,290,50,Ink);Text(984,755,"I   Вещи     L   Смена героя",16,Gold);
+  R(980,742,290,50,Ink);Text(984,755,v.CanLearn?"I   Выбрать навык":"I   Вещи     L   Смена героя",16,Gold);
   var sel=hover??v.Nearby();
-  string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null)?"   ·   "+v.Verb(h):""):"Осмотрись. Подойди к предмету вплотную.";
+  string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null||v.Workable(h))?"   ·   "+v.Verb(h):""):"Осмотрись. Подойди к предмету вплотную.";
   Text(23,717,hint,18,Paper,918);
   Text(23,757,"WASD   Идти      E   "+(v.Nearby() is P q2?v.Verb(q2):"Действие")+"      Пробел   Ждать      G   Бросить меч      Esc   Меню",16,Green,920);
   if(popup!=""||v.HP==0)Overlay(v,v.HP==0?"dead":popup);
  }
+ static readonly string[] Skills=["1   Сила — уносишь 5 древесины вместо 3","2   Плотницкое дело — каждое следующее дерево даёт 2 древесины"];
+ readonly List<(int top,int bottom,int choice)> choices=[];
+ // Номер навыка под курсором в открытых вещах.
+ public string? PickSkill(int x,int y){
+  foreach(var c in choices)if(x>=272&&x<1008&&y>=c.top&&y<c.bottom)return c.choice==0?Village.Strength:Village.Carpentry;
+  return null;
+ }
+ static string[] Bag(Village v){
+  var hero=v.World.Hero;
+  string skill=hero.Skill switch{Village.Strength=>"Навык: Сила, уносишь 5 древесины",Village.Carpentry=>"Навык: Плотницкое дело, дерево даёт 2 древесины",_=>v.CanLearn?"Очко навыка: 1. Нажми 1 или 2 либо щёлкни. Выбор один на всю жизнь.":"Навык: нет, очко даёт первое срубленное дерево"};
+  return [$"Инструмент: {(hero.Axe?"топор":"нет")}     Руда: {v.Ore}     Древесина: {hero.Wood} / {v.Room}",skill,..v.CanLearn?Skills:[],
+   (v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте")+". Последний владелец: "+v.Origin,
+   $"Волков убито: {v.Kills}     Замечено краж: {v.Thefts}     Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)];
+ }
  void Overlay(Village v,string kind){
+  choices.Clear();
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
   string title=kind switch{"dead"=>"Герой погиб","map"=>"Соль-Дол и окрестности","life"=>"Оставить героя в деревне?","bag"=>"Вещи и память мира","reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
@@ -108,7 +126,7 @@ partial class View {
   if(kind=="map"){
    for(int y=0;y<Village.H;y++)for(int x=0;x<Village.W;x++){
     var q=new P(x,y);
-    int c=Village.Tile(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,_=>0x506349};
+    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,_=>0x506349};
     if(q==v.Sword||q==Village.Mine)c=Gold;
     if(q==Village.Altar||q==v.Heart)c=0x45ffee;
     if(v.At(q)?.Role=="old")c=0xff81fc;
@@ -122,9 +140,14 @@ partial class View {
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Создать новую деревню"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Сменить героя"],
-    "bag"=>["Последний владелец клинка",v.Origin,v.TakenBy>=0?"Меч у "+v.World.Lives[v.TakenBy].Name:v.Armed?"Меч у тебя":"Меч отмечен на карте.",$"Руда: {v.Ore}     Волков убито: {v.Kills}     Замечено краж: {v.Thefts}",$"Доверие деревни: {v.World.Here.Trust}",..v.World.Key.History.TakeLast(3)],
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
-   int y=185;foreach(var l in lines)y=Wrap(284,y,l,705,18,Paper)+19;
+    "bag"=>Bag(v),
+    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. На волка можно шагнуть, чтобы ударить.","Мышь — осмотр. Щелчок — действие рядом по прямой.","Принеси руду к столу или дождись ухода кузнеца.","Руда у горна — топор. Встань к дереву и нажми E. Навык — через I.","Если стражник настиг тебя, попробуй вернуть меч через E.","Яра лечит. Пробел — ждать. M — карта. I — инвентарь.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+   int y=185;foreach(var l in lines){
+    if(y>625)break;
+    int top=y,choice=kind=="bag"&&v.CanLearn?Array.IndexOf(Skills,l):-1;
+    y=Wrap(284,y,l,705,18,choice<0?Paper:Gold)+19;
+    if(choice>=0){Frame(272,top-9,736,y-top-2,Edge);choices.Add((top-9,y-11,choice));}
+   }
   }
   if(kind!="dead")Text(284,656,"Esc   Назад",16,Green);
  }

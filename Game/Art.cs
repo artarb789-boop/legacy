@@ -1,6 +1,8 @@
 using Legacy;
 partial class View {
- readonly Dictionary<P,int[]> ground=new();
+ // Рисунок клетки зависит от её текущего вида, поэтому вид входит в ключ.
+ readonly Dictionary<(P,char),int[]> ground=new();
+ Village map=null!;
  readonly byte[] art=Load();
  static byte[] Load(){
  var asm=typeof(View).Assembly;
@@ -14,13 +16,13 @@ partial class View {
  if(art[k+3]>0&&(uint)u<960&&(uint)v<704){int c=art[k]<<16|art[k+1]<<8|art[k+2];Pixels[v*W+u]=grey?Mix(0x283442,0xc1d3c9,(art[k]+art[k+1]+art[k+2])/3):c;}
  }}
  void Tile(int x,int y,P p,int tick){
- if(!ground.TryGetValue(p,out var b)){
- b=new int[1600];ground[p]=b;
+ char t=map.TileAt(p);
+ if(!ground.TryGetValue((p,t),out var b)){
+ b=new int[1600];ground[(p,t)]=b;
  int salt=0;
  int N(int n)=>Village.Noise(p.X,p.Y,salt++)%n;
  void D(int u,int v,int w,int h,int c){
  for(int j=Math.Max(v,0);j<Math.Min(40,v+h);j++)for(int i=Math.Max(u,0);i<Math.Min(40,u+w);i++)b[j*40+i]=c;}
- char t=Village.Tile(p);
  bool wood=Village.House(p);
  if((wood&&t!='#')||t=='+'){
  Array.Fill(b,0x422b24);
@@ -33,7 +35,7 @@ partial class View {
  }else if(t=='~'){
  Array.Fill(b,0x19424a);
  for(int i=0;i<38;i++)D(N(40),N(40),3+N(17),1+N(3),Mix(0x133645,0x38827c,N(164)));
- foreach(int s in new[]{-1,1})if(Village.Tile(p+new P(s,0))!='~'){
+ foreach(int s in new[]{-1,1})if(map.TileAt(p+new P(s,0))!='~'){
  for(int j=0;j<40;j+=4){int w=3+N(5),u=s<0?0:40-w;D(u,j,w,4,0x438982);D(u,j,w-2,3,0x286261);}
  }
  }else{
@@ -50,7 +52,7 @@ partial class View {
  if(wall)D(i,j+h-7,19,4,Mix(c,0x412f29,90));
  for(int m=0;m<7;m++)D(i+N(17),j+2+N(h-5),1+N(4),2,Mix(c,0x574531,N(100)));
  }
- if(!wall)foreach(var d in Village.Dir)if(Village.Tile(p+d) is ' ' or 'T' or 'c' or 'f' or 'A' or 'o'){
+ if(!wall)foreach(var d in Village.Dir)if(map.TileAt(p+d) is ' ' or 'T' or 's' or 'c' or 'f' or 'A' or 'o'){
  for(int i=0;i<68;i++){
  int u=N(40),v=N(7),c=Mix(0x414622,0xabb33e,N(192));
  D(d.X==0?u:d.X<0?v:38-v,d.Y==0?u:d.Y<0?v:38-v,2+N(4),2+N(3),c);
@@ -58,12 +60,17 @@ partial class View {
  }}
  }
  for(int j=0;j<40;j++)Array.Copy(b,j*40,Pixels,(y+j)*W+x,40);
- if(Village.Tile(p)=='~')R(x+Village.Noise(p.X,p.Y)%27,y+((tick/4+Village.Noise(p.Y,p.X))%38),9,1,0x66aaa0);
+ if(t=='~')R(x+Village.Noise(p.X,p.Y)%27,y+((tick/4+Village.Noise(p.Y,p.X))%38),9,1,0x66aaa0);
  }
  void Props(P q,int x,int y){
  int n=Village.Noise(q.X,q.Y);
- int a=Village.Tile(q) switch{'T'=>n%3==0?5:6,'O' or 'o'=>7,'F'=>8,'B'=>9,'='=>10,'A'=>11,'f'=>12,'c'=>13,' ' when n%17==0=>14,_=>-1};
- if(a>=0)Stamp(x,y,a,Village.Tile(q)=='o');
+ char t=map.TileAt(q);
+ if(t=='s'){
+ R(x+11,y+24,19,9,0x2c2a1c);R(x+12,y+17,16,14,0x5b3a26);R(x+10,y+27,4,4,0x5b3a26);R(x+27,y+28,4,3,0x5b3a26);
+ R(x+13,y+15,14,7,0xc99a5c);R(x+15,y+17,10,3,0x9a6b3c);R(x+18,y+18,4,1,0xe2bd80);
+ }
+ int a=t switch{'T'=>n%3==0?5:6,'O' or 'o'=>7,'F'=>8,'B'=>9,'='=>10,'A'=>11,'f'=>12,'c'=>13,' ' when n%17==0=>14,_=>-1};
+ if(a>=0)Stamp(x,y,a,t=='o');
  }
  void Sprite(int x,int y,string role,int tick){
  if(role=="me")Frame(x,y,40,40,Gold);

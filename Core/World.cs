@@ -29,6 +29,11 @@ public sealed class Life {
     public int Died {get;set;}=-1;
     public int[] Habits {get;set;}=new int[4];
     public int[] Learned {get;set;}=new int[3];
+    // Инструмент, древесина и навык принадлежат жизни, поэтому следующий герой начинает без них.
+    public bool Axe {get;set;}
+    public int Wood {get;set;}
+    public bool Felled {get;set;}
+    public string Skill {get;set;}="";
     public int Style=>Array.IndexOf(Habits,Habits.Max());
     public bool Peaceful=>Habits.Sum()==0 || Style==3;
 }
