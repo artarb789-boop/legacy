@@ -39,6 +39,8 @@ class App {
  static readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LegacySim","04");
  static readonly string file=Path.Combine(folder,"village.json");
  static void Save(){
+  // Сохранение старого формата копируется один раз, до первой перезаписи.
+  if(world.Upgraded&&File.Exists(file)){File.Copy(file,Path.Combine(folder,"backup-"+DateTime.Now.Ticks+".json"));world.Upgraded=false;}
   File.WriteAllText(file+".tmp",JsonSerializer.Serialize(world));File.Move(file+".tmp",file,true);
  }
  static void Create(string from){
@@ -124,7 +126,7 @@ class App {
       return 0;
      }
      hover=view.Pick(mx,my);
-     if(m==513&&hover is P p&&overlay==""&&world.Use(p))Save();
+     if(m==513&&hover is P p&&overlay==""&&world.Use(p)){hover=null;Save();}
      return 0;
     case 15:
      var ps=Marshal.AllocHGlobal(128);var dc=BeginPaint(h,ps);
@@ -148,7 +150,8 @@ class App {
  static void Main(string[] args){
   if(args.Contains("--check-actions")){ActionChecks.Run();return;}
   if(args.Contains("--render")){
-   Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");world.Player=new(16,40);Shot("South");world.Player=new(16,47);Shot("Gate");return;
+   Shot("Village");overlay="map";Shot("Map");overlay="help";Shot("Help");overlay="";world.Player=new(38,18);Shot("East");world.Player=new(16,40);Shot("South");world.Player=new(16,47);Shot("Gate");
+   world.Player=Village.Gate+new P(0,-1);if(!world.Use(Village.Gate))throw new Exception("gate");world.Player=new(16,7);Shot("Pass");overlay="map";Shot("PassMap");overlay="";world.Player=new(24,14);Shot("Creek");world.Player=new(23,29);Shot("Adit");return;
   }
   try{
    Directory.CreateDirectory(folder);

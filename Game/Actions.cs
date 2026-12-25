@@ -14,11 +14,11 @@ partial class View {
  static (string label,string reason) Option(Village v,P q){
   var h=v.World.Hero;
   string label=v.Verb(q),why="";
-  if(q==v.Sword){
-   if(q==Village.Table&&!v.Legal&&v.Ore>0)label="Обменять 1 руду на меч";
-  }else if(q==v.Heart){}
-  else if(q==Village.Mine){if(v.Ore>0)why="Сначала используй имеющуюся руду.";}
-  else if(q==Village.Altar){if(!v.Carry)label="";}
+  if(q==v.Blade){
+   if(v.Spot(q,Village.Table)&&!v.Legal&&v.Ore>0)label="Обменять 1 руду на меч";
+  }else if(q==v.Relic){}
+  else if(v.Spot(q,Village.Mine)){if(v.Ore>0)why="Сначала используй имеющуюся руду.";}
+  else if(v.Spot(q,Village.Altar)){if(!v.Carry)label="";}
   else if(v.At(q) is Being a){
    if(a.Role=="smith"&&v.Ore>0&&v.Sword==Village.Table)label="Отдать 1 руду за меч";
    if(a.Role=="guard"&&v.Wanted&&v.Armed)label="Вернуть меч";
@@ -26,12 +26,14 @@ partial class View {
    if(a.Role=="sawyer"&&!v.Taught(a))label="Взять урок плотницкого дела";
   }else if(v.Graves.Contains(q))label="";
   else switch(v.TileAt(q)){
-   case 'T': if(Village.Edge(q))why="Деревья на границе рубить нельзя.";
+   case 'T': if(v.Rim(q))why="Деревья на границе рубить нельзя.";
     else if(!h.Axe)why="Нужен топор. Его куют у горна.";
     else if(v.Take==0)why="Для древесины нет места.";
     else label="Срубить   +"+v.Take+" древесины";break;
    case 'F':label="Сковать топор за 1 руду";if(h.Axe)why="У тебя уже есть топор.";else if(v.Ore<1)why="Нужна руда из западной жилы.";break;
    case '~':if(h.Wood<1)why="Нужна 1 древесина.";break;
+   case 'G':case 'U':if(v.Wanted)why="Стража не выпустит. Верни меч.";break;
+   case 'j':if(v.Read)label="";break;
    default:label="";break;
   }
   if(label!=""&&q.Dist(v.Player)>1)why="Встань рядом по прямой.";
@@ -42,7 +44,7 @@ partial class View {
   if(selected==1){
    Focus=null;
    var detail=v.Describe(q);
-   if(q==Village.Altar&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
+   if(v.Spot(q,Village.Altar)&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
    else if(v.At(q) is Being n)detail+=" · здоровье "+n.Hp;
    else if(v.Graves.Contains(q))detail="В камне вырезана метка прежнего героя.";
    if(q.Dist(v.Player)<=1&&v.At(q)==null&&v.Sight(q) is string sight)detail=sight;

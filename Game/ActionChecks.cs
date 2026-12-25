@@ -23,6 +23,10 @@ static class ActionChecks {
   u.Cycle();Check(!u.Choose(v)&&v.Turn==0&&v.Journal[^1].StartsWith("Указатель:")&&u.Focus==null);
   var master=v.Folks.First(n=>n.Role=="sawyer");v.Player=master.At+new P(1,0);u.OpenActions(master.At,400,300);
   Check(u.Choose(v)&&v.Turn==1&&v.Taught(master)&&v.World.Hero.Progress(Skills.Carpentry).Theory==1);
+  // Выход: погоня не выпускает, переход и возврат стоят по одному ходу.
+  v=Village.New();v.Player=Village.Gate+new P(0,-1);v.Wanted=true;u.OpenActions(Village.Gate,400,300);Check(!u.Choose(v)&&v.Turn==0&&v.Town);
+  v.Wanted=false;Check(u.Choose(v)&&v.Turn==1&&!v.Town);
+  u.OpenActions(Regions.PassSign,400,300);Check(u.Choose(v)&&v.Turn==2&&v.Town);
   Console.WriteLine("PASS actions");
  }
 }
