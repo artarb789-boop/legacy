@@ -108,3 +108,28 @@ Check(legacy.Remove("SmithMemory"),"legacy save has no memory field");
 v=System.Text.Json.JsonSerializer.Deserialize<Village>(legacy.ToJsonString())!;
 Check(v.Wanted&&v.Armed&&v.SmithMemory.Count==0,"legacy save loads");
 Talk(v,"guard");Check(!v.Wanted&&v.Sword==Village.Table&&!Says(Talk(v,"smith"),"кража"),"legacy chase ends without invented memory");
+// Две смены героя. Один сценарий проходит с загрузкой после каждой смены и без неё.
+Village Lives(bool secret,bool reload){
+ var x=Village.New();x.Player=new(15,14);
+ if(secret)for(int i=0;i<51;i++)x.Wait();
+ x.Use(Village.Table);
+ string kind=(secret?"secret":"seen")+(reload?" with reload":" without reload");
+ if(!x.Armed||x.Wanted==secret)throw new Exception("bad start "+kind);
+ if(!secret)Talk(x,"guard");
+ int trust=x.World.Here.Trust,thefts=x.Thefts;
+ for(int life=1;life<=2;life++){
+  x.Next();if(reload)x=Reload(x);
+  var lines=Talk(x,"smith");
+  if(x.Id!=life||x.Wanted||Says(lines,"твоих рук"))throw new Exception("blamed life "+life+" "+kind);
+  if(Says(lines,"Вор — Ивар, не ты")==secret||Says(lines,"мне вернули")==secret||Says(lines,"кража")==secret)throw new Exception("wrong story for life "+life+" "+kind);
+  if(x.World.Here.Trust!=trust||x.Thefts!=thefts)throw new Exception("penalty for life "+life+" "+kind);
+ }
+ return x;
+}
+string Json(Village x)=>System.Text.Json.JsonSerializer.Serialize(x);
+var plain=Lives(false,false);var loaded=Lives(false,true);
+Check(loaded.SmithMemory.Count==1&&loaded.SmithMemory[0] is {Life:0,Turn:0,Returned:>=0}&&loaded.World.Lives[0].Name=="Ивар","two heirs hear about first life only");
+Check(Json(plain)==Json(loaded),"same memory after two lives with and without reload");
+plain=Lives(true,false);loaded=Lives(true,true);
+Check(loaded.SmithMemory.Count==0&&loaded.TakenBy==0,"secret theft stays secret for two heirs");
+Check(Json(plain)==Json(loaded),"same secret after two lives with and without reload");
