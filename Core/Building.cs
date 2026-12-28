@@ -100,7 +100,7 @@ public sealed partial class Village {
   Add($"Построено: {plan.Name.ToLower()}. Доски: -{plan.Boards}. {Burden}");Practice(Skills.Carpentry);Advance();return true;
  }
  // Почему не разобрать. Пустая строка — можно.
- public string Unrazable(P p)=>HP<=0?"Герой погиб.":BuiltAt(p) is not Site s?"Здесь нет постройки.":p.Dist(Player)!=1?"Встань рядом по прямой.":s.Life!=Id?"Это построено в прежней жизни.":s.Items!=null?"Сначала освободи ящик.":"";
+ public string Unrazable(P p)=>HP<=0?"Герой погиб.":BuiltAt(p) is not Site s?"Здесь нет постройки.":p.Dist(Player)!=1?"Встань рядом по прямой.":s.Life!=Id?"Это построено в прежней жизни.":s.Items is {Count:>0}?"Сначала освободи ящик.":"";
  // Доски, которым нет места в сумке, остаются на земле.
  public bool Raze(P p){
   if(Unrazable(p) is var why&&why!=""){Add(why);return false;}
