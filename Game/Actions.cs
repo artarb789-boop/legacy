@@ -51,9 +51,10 @@ partial class View {
   bool own=v.BuiltAt(q)!=null,free=label==""&&q.Dist(v.Player)==1&&v.Passable(q)&&v.At(q)==null&&!v.Piles(q).Any();
   if(label!=""||loot.Count==0&&station=='\0'&&who==null&&box==null&&!own&&!free)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
   if(free)list.Add(new("Строить здесь","0 ходов","",x=>{OpenBuild(x,q);Request="build";return false;}));
-  if(own&&v.BuiltAt(q) is {Id:"bench"} work)list.Add(new("Изготовить","0 ходов",work.Life!=v.Id?"Это верстак прежнего героя.":q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{OpenCraft(x,'V');Request="craft";return false;}));
+  if(own&&v.BuiltAt(q) is Site old&&old.Holder!=v.Id&&v.Ownerless(old))list.Add(new("Унаследовать лагерь","1 ход",v.Unheired(q),x=>x.TakeOver(q)));
+  if(own&&v.BuiltAt(q) is {Id:"bench"} work)list.Add(new("Изготовить","0 ходов",work.Holder!=v.Id?"Это верстак прежнего героя.":q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{OpenCraft(x,'V');Request="craft";return false;}));
   if(box?.Site!=null)list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
-  if(own&&v.BuiltAt(q) is Site mine&&mine.Life==v.Id)list.Add(new("Метка: "+(mine.Mark??"нет")+" → "+(Village.NextMark(mine)??"нет"),"0 ходов",q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{bool named=x.Name(q);Focus=q;return named;}));
+  if(own&&v.BuiltAt(q) is Site mine&&mine.Holder==v.Id)list.Add(new("Метка: "+(mine.Mark??"нет")+" → "+(Village.NextMark(mine)??"нет"),"0 ходов",q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{bool named=x.Name(q);Focus=q;return named;}));
   if(own)list.Add(new("Разобрать","1 ход",v.Unrazable(q),x=>x.Raze(q)));
   if(box is {Site:null})list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
   if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
@@ -65,6 +66,7 @@ partial class View {
  static string Stock(Village v,Box b)=>"Внутри: "+(v.Inside(b).Any()?Village.Listed(v.Inside(b)):"пусто");
  static void Inspect(Village v,P q){
   var detail=v.Describe(q);if(v.BoxAt(q) is {Site:not null} box)detail+=". "+Stock(v,box)+".";
+  if(v.BuiltAt(q) is Site camp&&v.History(camp) is {Count:>0} past)detail=detail.TrimEnd('.')+". "+past[^1];
   if(v.Spot(q,Village.Altar)&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
   else if(v.At(q) is Being n)detail+=" · здоровье "+n.Hp;
   else if(v.Piles(q).Any())detail=(v.Graves.Contains(q)?"У могилы: ":"На земле: ")+string.Join(", ",v.Piles(q).Select(s=>s.Title.ToLower()+" ×"+s.Count))+".";

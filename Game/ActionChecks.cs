@@ -117,6 +117,13 @@ static class ActionChecks {
   u.OpenActions(new(17,24),600,400,v);u.Cycle();int still=v.Turn;Check(u.Choose(v)&&v.Turn==still&&v.Camps.Single().Site.Mark=="Лагерь"&&u.Focus!=null);u.Focus=null;
   v.World.Hero.Give(Items.Axe,1);u.OpenCraft(v,'V');Check(u.CraftKey(v,13)==(false,false)&&u.CraftKey(v,39)==(false,false)&&v.Turn==still);
   Check(u.CraftKey(v,13)==(true,false)&&v.World.Hero.Count(Items.Club)==1&&v.World.Hero.Wood==0&&v.BuiltAt(new(17,24))!.Items==null);
+  // Наследство: история вещи по H и щелчку, право на лагерь через меню, E или N.
+  v=Village.New();v.Player=new(12,11);v.Ore=1;v.Craft("axe");u.OpenBag();Check(u.BagKey(v,72)==(false,false)&&u.BagKey(v,27)==(false,false)&&u.BagClick(v,920,474,false)==(false,false)&&u.BagKey(v,27)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==1);
+  foreach(bool menu in new[]{true,false}){
+   v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,2);v.Build("crate",new(17,24));v.Name(new(17,24));v.HP=0;v.World.Hero.Died=0;v.Next();v.Player=new(16,24);still=v.Turn;
+   if(menu){u.OpenActions(new(17,24),600,400,v);Check(u.Choose(v));}else{u.OpenBuild(v,new(17,24));Check(u.BuildKey(v,78)==(true,false));}
+   Check(v.Turn==still+1&&v.Camps.Count==1&&v.Unrazable(new(17,24))=="");
+  }
   Console.WriteLine("PASS actions");
  }
 }

@@ -30,16 +30,16 @@ public sealed partial class Village {
  public IEnumerable<Stack> Inside(Box b)=>(b.Site!=null?b.Site.Items??[]:Boxes?.GetValueOrDefault(b.Id)??[]).OrderBy(s=>Items.Order(s.Id)).ThenByDescending(s=>s.Quality).ThenBy(s=>s.Wear).ThenBy(s=>s.Owner);
  public bool Reach(Box b)=>HP>0&&(b.Site!=null?BuiltAt(b.At)==b.Site:Town)&&b.At.Dist(Player)<=1;
  // Почему сундуком нельзя пользоваться. Пустая строка — можно. Склад прежней жизни можно только осмотреть.
- public string Barred(Box b)=>!Reach(b)?"Встань вплотную к сундуку.":b.Site is Site s&&s.Life!=Id?"Это склад прежнего героя.":"";
+ public string Barred(Box b)=>!Reach(b)?"Встань вплотную к сундуку.":b.Site is Site s&&s.Holder!=Id?Ownerless(s)?"Сначала унаследуй лагерь у метки.":"Это склад прежнего героя.":"";
  // Почему вещь не положить. Пустая строка — можно.
  public string Unfit(Box b,Stack s,int count)=>Barred(b) is var why&&why!=""?why:b.Owner!=""&&s.Owner!=b.Owner?$"Здесь только вещи хозяина: {Property.Name(b.Owner)}.":Bound(s.Id,s.Quality,count,s.Wear,s.Owner);
  // Кладёт count штук. Хозяин вещи не меняется.
  public bool Stow(Box b,Stack s,int count){
   var (id,quality,wear,owner)=(s.Id,s.Quality,s.Wear,s.Owner);
-  if(count<1||World.Hero.Count(id,quality,wear,owner)<count)return false;
+  if(count<1||World.Hero.Count(id,quality,wear,owner,s.Past)<count)return false;
   if(Unfit(b,s,count) is var why&&why!=""){Add(why);return false;}
-  World.Hero.Lose(id,count,quality,wear,owner);
-  Put(Hold(b),new(){Id=id,Quality=quality,Wear=wear},count,owner);
+  var tale=s.Tale;World.Hero.Lose(id,count,quality,wear,owner,s.Past);
+  Put(Hold(b),new(){Id=id,Quality=quality,Wear=wear,Tale=tale},count,owner);
   // Хозяин находит вещь на месте, даже если возврата никто не видел.
   if(b.Owner!="")Settle(b.Owner,id,quality,count);
   Add($"{(b.Owner!=""?"Возвращено":"Положено")}: {Items.Title(id,quality,wear).ToLower()} ×{count}. {b.Name}. {Burden}");Advance();return true;
@@ -51,7 +51,7 @@ public sealed partial class Village {
   if(take==0){Add("Больше не унести. I — вещи: что-нибудь можно положить.");return false;}
   var (id,quality,wear,owner)=(s.Id,s.Quality,s.Wear,s.Owner);
   pile.Count-=take;if(pile.Count==0)Hold(b).Remove(pile);Tidy(b);
-  World.Hero.Give(id,take,quality,wear,owner);
+  World.Hero.Give(id,take,quality,wear,owner,Owned(pile.Tale));
   string seen=owner==null?"":Property.Whose(owner)+" "+Witnessed(owner,id,quality,take,b.Owner!=owner);
   Add($"{(owner==null?"Взято":"Взято без спроса")}: {Items.Title(id,quality,wear).ToLower()} ×{take}. {seen}{Burden}");Advance();return true;
  }

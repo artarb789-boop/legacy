@@ -45,7 +45,7 @@ public sealed partial class Village {
   var o=Job(a)!;var shop=a.Shop!;var hero=World.Hero;int n=Math.Min(o.Count,Ready(a,o)),left=n;
   foreach(var s in hero.Items.Where(s=>Fits(a,o,s)).OrderBy(s=>s.Owner!=null).ToList()){
    int part=Math.Min(left,s.Count);if(part==0)break;
-   left-=part;hero.Lose(s.Id,part,s.Quality,s.Wear,s.Owner);
+   left-=part;hero.Lose(s.Id,part,s.Quality,s.Wear,s.Owner,s.Past);
   }
   shop.Change(o.Id,0,n);hero.Money+=n*o.Price;o.Reserve-=n*o.Price;o.Count-=n;o.Done+=n;
   Add($"{a.Name}: сдано по заказу — {Lot(o.Id,n)}, монет {n*o.Price}. "+(o.Count>0?$"Осталось: {o.Count}. ":"Заказ выполнен. ")+Burden);

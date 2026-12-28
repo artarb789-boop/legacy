@@ -33,13 +33,13 @@ public sealed partial class Village {
  }
  // Цена и итог одной строкой, до подтверждения.
  public string Quote(Stack s,bool smith)=>$"1 ход, {(smith?"монет "+Fee(s):Items.Info(s.Info.Mend).Name.ToLower()+" 1")}, {Items.Share(s.Id,s.Quality,s.Wear)}% → {Items.Share(s.Id,s.Quality,smith?0:Remedy(s))}%";
- public bool Mend(string id,int quality,int wear,bool smith,string? owner=null){
-  var hero=World.Hero;var s=new Stack{Id=id,Quality=quality,Wear=wear,Count=1,Owner=owner};
+ public bool Mend(string id,int quality,int wear,bool smith,string? owner=null,Tale? tale=null){
+  var hero=World.Hero;var s=hero.Items.FirstOrDefault(x=>x.Same(id,quality,wear,owner,tale))?.Part(1)??new Stack{Id=id,Quality=quality,Wear=wear,Count=1,Owner=owner};
   if(Unfixed(s,smith) is var why&&why!=""){Add(why);return false;}
   int fee=Fee(s);
   if(smith){hero.Money-=fee;Folks.First(a=>a.Role=="smith"&&Near(a)).Shop!.Money+=fee;}
   else hero.Spend(s.Info.Mend,1);
-  hero.Reset(s,smith?0:Remedy(s));
+  hero.Reset(s,smith?0:Remedy(s),Chronicle(s.Tale,"mended",smith?"smith":null));
   Add($"Починено: {Items.Title(id,quality,smith?0:Remedy(s)).ToLower()}. "+(smith?$"Отдано {fee}. Монет: {hero.Money}.":Burden));
   // Своя серьёзная починка учит, как и ковка. Мелкая правка — нет.
   if(!smith&&s.Left*2<=s.Full)Practice(Beside('F')?Skills.Smithing:Skills.Carpentry);

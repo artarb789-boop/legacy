@@ -15,9 +15,9 @@ partial class View {
   var list=Lots(v,partner!);if(list.Count==0)return null;
   lot=Math.Clamp(lot,0,list.Count-1);amount=Math.Clamp(amount,1,Math.Max(1,list[lot].s.Count));return list[lot];
  }
- void All(Village v){if(Lot(v) is var (buy,s))amount=Math.Max(1,v.Most(partner!,buy,s.Id,s.Quality,s.Wear,s.Owner));}
+ void All(Village v){if(Lot(v) is var (buy,s))amount=Math.Max(1,v.Most(partner!,buy,s.Id,s.Quality,s.Wear,s.Owner,s.Past));}
  bool Strike(Village v){
-  bargain="";if(Lot(v) is not var (buy,s)||!v.Deal(partner!,buy,s.Id,s.Quality,amount,s.Wear,s.Owner))return false;
+  bargain="";if(Lot(v) is not var (buy,s)||!v.Deal(partner!,buy,s.Id,s.Quality,amount,s.Wear,s.Owner,s.Past))return false;
   bargain=v.Journal.Last(l=>l.StartsWith("Куплено")||l.StartsWith("Продано"));amount=1;return true;
  }
  public (bool spent,bool close) TradeKey(Village v,int k){

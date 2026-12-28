@@ -8,9 +8,9 @@ public sealed class Shop {
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Work {get;set;}
  // Принятый у этого торговца заказ. Отложенные под него монеты в Money не входят.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Order? Order {get;set;}
- public int Count(string id,int quality,int wear=0)=>Goods.Where(s=>s.Same(id,quality,wear)).Sum(s=>s.Count);
- public void Change(string id,int quality,int count,int wear=0){
-  if(Goods.FirstOrDefault(s=>s.Same(id,quality,wear)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality,Wear=wear});
+ public int Count(string id,int quality,int wear=0,Tale? tale=null)=>Goods.Where(s=>s.Same(id,quality,wear,null,tale)).Sum(s=>s.Count);
+ public void Change(string id,int quality,int count,int wear=0,Tale? tale=null){
+  if(Goods.FirstOrDefault(s=>s.Same(id,quality,wear,null,tale??Tale.None)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality,Wear=wear,Tale=tale});
   s.Count+=count;if(s.Count==0)Goods.Remove(s);
  }
 }
@@ -55,30 +55,39 @@ public sealed partial class Village {
  // Почему с торговцем сейчас нельзя иметь дело.
  public string Closed(Being a)=>a.Shop==null?"Здесь не торгуют.":!Near(a)?"Собеседника рядом нет.":a.Role=="smith"&&Refusal!=""?Refusal:Owed(a);
  // Почему сделка невозможна. Пустая строка — можно.
- public string Bar(Being a,bool buy,string id,int quality,int count,int wear=0,string? owner=null){
+ public string Bar(Being a,bool buy,string id,int quality,int count,int wear=0,string? owner=null,Tale? tale=null){
   if(Closed(a) is var closed&&closed!="")return closed;
   var hero=World.Hero;long price=Price(a,buy,id,quality,wear);
   if(price==0)return a.Name+" этим не торгует.";
   if(!buy&&owner==a.Role)return Property.Whose(owner)+" Продать её хозяину нельзя.";
   if(count<1)return "Выбери количество.";
-  if(count>(buy?a.Shop!.Count(id,quality,wear):hero.Count(id,quality,wear,owner)))return buy?"У торговца столько нет.":"При себе столько нет.";
+  if(count>(buy?a.Shop!.Count(id,quality,wear,tale):hero.Count(id,quality,wear,owner,tale)))return buy?"У торговца столько нет.":"При себе столько нет.";
   if(price*count>(buy?hero.Money:a.Shop!.Money))return buy?"Не хватает монет.":$"У торговца всего {a.Shop!.Money} монет.";
   if(buy&&count>hero.Fits(id))return "В сумке нет места.";
   return buy?"":Bound(id,quality,count,wear,owner);
  }
  // Самая большая партия, на которую хватает товара, денег и места.
- public int Most(Being a,bool buy,string id,int quality,int wear=0,string? owner=null){
+ public int Most(Being a,bool buy,string id,int quality,int wear=0,string? owner=null,Tale? tale=null){
   int price=Price(a,buy,id,quality,wear);if(price==0||a.Shop==null)return 0;
   var hero=World.Hero;
-  return buy?Math.Min(Math.Min(a.Shop.Count(id,quality,wear),hero.Money/price),hero.Fits(id)):Math.Min(hero.Count(id,quality,wear,owner),a.Shop.Money/price);
+  return buy?Math.Min(Math.Min(a.Shop.Count(id,quality,wear,tale),hero.Money/price),hero.Fits(id)):Math.Min(hero.Count(id,quality,wear,owner,tale),a.Shop.Money/price);
  }
  // Вся партия за один ход. Отказ ничего не меняет.
- public bool Deal(Being a,bool buy,string id,int quality,int count,int wear=0,string? owner=null){
-  if(Bar(a,buy,id,quality,count,wear,owner) is var why&&why!=""){Add(why);return false;}
+ public bool Deal(Being a,bool buy,string id,int quality,int count,int wear=0,string? owner=null,Tale? tale=null){
+  if(Bar(a,buy,id,quality,count,wear,owner,tale) is var why&&why!=""){Add(why);return false;}
   var hero=World.Hero;var shop=a.Shop!;int sum=Price(a,buy,id,quality,wear)*count;
   // Сделка меняет хозяина: в лавке вещь принадлежит торговцу, купленная — герою.
-  if(buy){shop.Change(id,quality,-count,wear);hero.Give(id,count,quality,wear);hero.Money-=sum;shop.Money+=sum;}
-  else{hero.Lose(id,count,quality,wear,owner);shop.Change(id,quality,count,wear);hero.Money+=sum;shop.Money-=sum;}
+  if(buy){
+   int left=count;
+   foreach(var s in shop.Goods.Where(s=>s.Same(id,quality,wear,null,tale)).ToList()){
+    int part=Math.Min(left,s.Count);if(part==0)break;
+    left-=part;shop.Change(id,quality,-part,wear,s.Tale);hero.Give(id,part,quality,wear,tale:Chronicle(s.Tale,"bought",a.Role));
+   }
+   hero.Money-=sum;shop.Money+=sum;
+  }else{
+   foreach(var s in hero.Take(id,count,quality,wear,owner,tale))shop.Change(id,quality,s.Count,wear,Chronicle(s.Tale,"sold",a.Role));
+   hero.Money+=sum;shop.Money-=sum;
+  }
   Add($"{(buy?"Куплено":"Продано")}: {Items.Title(id,quality,wear).ToLower()} ×{count} за {sum}. Монет: {hero.Money}.");
   // Учит только значимая сделка и только первый раз с этим товаром за жизнь, в любую сторону.
   string kind=id+quality;
