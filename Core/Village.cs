@@ -318,15 +318,16 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(p==Relic)return "Сердце шагохода";
   if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).All(l=>l.Owner!=null)?" · чужое, хозяин "+Property.Name(s.Owner!):"")+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
-  if(BoxAt(p) is Box box)return box.Name+(box.Owner!=""?" · чужое имущество":" · для всех");
-  if(BuiltAt(p) is Site site)return site.Plan.Name+(site.Life==Id?" · построено тобой":" · строил прежний герой, "+World.Lives[site.Life].Name);
+  if(BoxAt(p) is {Site:null} box)return box.Name+(box.Owner!=""?" · чужое имущество":" · для всех");
+  if(BuiltAt(p) is Site site)return Label(site)+(site.Life==Id?" · построено тобой":" · строил прежний герой, "+World.Lives[site.Life].Name);
   return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Working(Items.Axe)!=null?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):World.Hero.Axe?" · топор сломан":" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>(World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья")+Keeper('F'),'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол"+Keeper('W'),'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
   foreach(var p in spots)if(p==Blade||p==Relic||Spot(p,Altar)||Spot(p,Mine))return p;
   foreach(var p in spots)if(At(p)!=null||Graves.Contains(p))return p;
-  foreach(var p in spots)if(Sight(p)!=null||Exit(p)!=null||BoxAt(p)!=null)return p;
+  foreach(var p in spots)if(Sight(p)!=null||Exit(p)!=null||BoxAt(p) is {Site:null})return p;
+  if(BuiltAt(Player+Facing)!=null)return Player+Facing;
   if(Workable(Player+Facing))return Player+Facing;
   foreach(var p in spots)if(Workable(p)&&TileAt(p)!='~')return p;
   // На мосту и настиле вода с нескольких сторон, поэтому там нужна сторона взгляда.
@@ -388,7 +389,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count,pile.Wear);
   else if(BoxAt(p) is Box box){Add(box.Name+". Открой его: E, щелчок или ПКМ.");return false;}
   else if(Alien(p) is Loot alien){Add(Property.Whose(alien.Owner!)+" Взять её можно только нарочно: I или ПКМ.");return false;}
-  else if(BuiltAt(p) is Site site){Add(site.Plan.Name+". "+site.Plan.Text+" Разобрать можно в окне строительства или ПКМ.");return false;}
+  else if(BuiltAt(p) is Site site){Add(Label(site)+". "+site.Plan.Text);return false;}
   else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(Exit(p) is string to)return Travel(to);
   else if(TileAt(p)=='j'&&!Read)Study();
@@ -462,28 +463,50 @@ public sealed partial class Village : IJsonOnDeserialized {
  }
  public bool Beside(char station)=>Dir.Append(new(0,0)).Any(d=>TileAt(Player+d)==station);
  // Почему рецепт сейчас недоступен. Пустая строка — можно работать.
- public string Block(Recipe r){
+ // from и stored — явный выбор: сколько материала взять из этого ящика, остальное из сумки.
+ public string Block(Recipe r,Box? from=null,int stored=0){
   var hero=World.Hero;
   if(HP<=0)return "Герой погиб.";
   if(r.Station!='\0'&&!Beside(r.Station))return "Место работы: "+r.Place+". Встань вплотную.";
-  if(r.Tool!=""&&hero.Working(r.Tool)==null)return (hero.Count(r.Tool)>0?"Инструмент сломан: ":"Нужен инструмент: ")+Items.Info(r.Tool).Name.ToLower()+".";
-  if(hero.Count(r.Input)<r.Cost)return r.Input==Items.Ore?"Для топора нужна 1 руда. Жила лежит на западе.":r.Input==Items.Cloth?"Нужна ткань. Её продаёт Яра.":$"Нужна древесина: {r.Cost}, при себе {hero.Count(r.Input)}.";
+  if(r.Tool!=""&&!Bench&&hero.Working(r.Tool)==null)return (hero.Count(r.Tool)>0?"Инструмент сломан: ":"Нужен инструмент: ")+Items.Info(r.Tool).Name.ToLower()+".";
+  if(stored<0||stored>r.Cost||stored>0&&from==null)return "Выбери материал.";
+  if(stored>0&&(Barred(from!) is var shut&&shut!=""))return shut;
+  if(stored>0&&Supply(from!,r.Input)<stored)return "В ящике не хватает материала.";
+  if(stored>0&&hero.Count(r.Input)<r.Cost-stored)return "В сумке не хватает материала.";
+  if(hero.Count(r.Input)<r.Cost-stored)return r.Input==Items.Ore?"Для топора нужна 1 руда. Жила лежит на западе.":r.Input==Items.Cloth?"Нужна ткань. Её продаёт Яра.":$"Нужна древесина: {r.Cost}, при себе {hero.Count(r.Input)}.";
   // Работа, которая не увеличивает груз, разрешена и с перегруженной старой сумкой.
-  int after=r.After(hero),most=Math.Max(Room*2,hero.Used);
+  int after=r.After(hero,stored),most=Math.Max(Room*2,hero.Used);
   if(after>most)return $"Изделие не поместится. Освободи место: {Items.Places(after-most)}.";
   return "";
  }
  // Проверка, расход и результат — одна операция. Отказ ничего не меняет.
- bool Make(Recipe r){
-  if(Block(r) is var why&&why!=""){Add(why);return false;}
+ bool Make(Recipe r,Box? from=null,int stored=0){
+  if(Block(r,from,stored) is var why&&why!=""){Add(why);return false;}
   var hero=World.Hero;int count=r.Amount(hero),quality=r.Quality(hero);bool first=hero.Count(r.Item)==0;
-  hero.Spend(r.Input,r.Cost);hero.Give(r.Item,count,quality);
+  if(stored>0)Draw(from!,r.Input,stored);
+  hero.Spend(r.Input,r.Cost-stored);hero.Give(r.Item,count,quality);
   Add($"{Items.Title(r.Item,quality)}{(count>1?" ×"+count:"")} {r.Ready}."+(r.Item==Items.Axe&&first?" Встань вплотную к дереву и нажми E.":r.Item==Items.Club&&first?" Взять в руку можно в окне вещей, I.":" "+Burden));
-  if(r.Tool!="")Erode(r.Tool);
+  if(stored>0)Add($"{from!.Name}: взято {Items.Info(r.Input).Name.ToLower()} ×{stored}.");
+  if(r.Tool!=""&&!Bench)Erode(r.Tool);
   if(r.Teaches)Practice(r.Skill);return true;
  }
- public bool Craft(string id){
-  if(!Make(Crafts.Get(id)))return false;
+ // Свободный материал в ящике. Чужие вещи в работу из ящика не идут.
+ public int Supply(Box b,string id)=>Inside(b).Where(s=>s.Id==id&&s.Owner==null).Sum(s=>s.Count);
+ void Draw(Box b,string id,int count){
+  foreach(var s in Hold(b).Where(s=>s.Id==id&&s.Owner==null).OrderBy(s=>s.Quality).ThenByDescending(s=>s.Wear).ToList()){
+   int part=Math.Min(count,s.Count);count-=part;s.Count-=part;if(s.Count==0)Hold(b).Remove(s);
+  }
+  Tidy(b);
+ }
+ // Откуда можно взять материал: сумка и каждый доступный ящик рядом, целиком или пополам с сумкой.
+ public List<(Box? From,int Stored)> Sources(Recipe r){
+  var list=new List<(Box?,int)>{(null,0)};
+  foreach(var b in Dir.Select(d=>BoxAt(Player+d)).OfType<Box>().Where(b=>b.Owner==""&&Barred(b)==""))
+   for(int n=1;n<=Math.Min(r.Cost,Supply(b,r.Input));n++)if(World.Hero.Count(r.Input)>=r.Cost-n)list.Add((b,n));
+  return list;
+ }
+ public bool Craft(string id,Box? from=null,int stored=0){
+  if(!Make(Crafts.Get(id),from,stored))return false;
   Advance();return true;
  }
  // Сменить оружие в руке. null — «Заря» или кулаки. Меч при этом остаётся при герое.

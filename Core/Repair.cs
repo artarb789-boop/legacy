@@ -26,7 +26,8 @@ public sealed partial class Village {
    if(Owed(Folks.First(a=>a.Role=="smith"&&Near(a))) is var owed&&owed!=""&&Refusal=="")return owed;
    return Refusal!=""?Refusal:hero.Money<Fee(s)?$"Не хватает монет: нужно {Fee(s)}.":"";
   }
-  if(!Beside('F'))return "Встань вплотную к горну.";
+  // Дерево чинят и на своём верстаке, железо — только у горна.
+  if(!Beside('F')&&!(s.Info.Mend==Items.Wood&&Bench))return s.Info.Mend==Items.Wood?"Встань вплотную к горну или верстаку.":"Встань вплотную к горну.";
   if(s.Wear<=Remedy(s))return "Выше половины нужен навык 1.";
   return hero.Count(s.Info.Mend)==0?"Нужен материал: "+Items.Info(s.Info.Mend).Name.ToLower()+".":"";
  }
@@ -41,7 +42,7 @@ public sealed partial class Village {
   hero.Reset(s,smith?0:Remedy(s));
   Add($"Починено: {Items.Title(id,quality,smith?0:Remedy(s)).ToLower()}. "+(smith?$"Отдано {fee}. Монет: {hero.Money}.":Burden));
   // Своя серьёзная починка учит, как и ковка. Мелкая правка — нет.
-  if(!smith&&s.Left*2<=s.Full)Practice(Skills.Smithing);
+  if(!smith&&s.Left*2<=s.Full)Practice(Beside('F')?Skills.Smithing:Skills.Carpentry);
   Advance();return true;
  }
  // Самая изношенная вещь, которую можно показать кузнецу.

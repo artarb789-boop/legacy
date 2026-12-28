@@ -90,6 +90,7 @@ partial class View {
   }else{
    Mark(Regions.PassSign,"В Соль-Дол",Green);Mark(Regions.Fork,"Развилка");Mark(Regions.AditSign,"Штольня");Mark(Regions.Journal,"Журнал");
   }
+  foreach(var (land,camp) in v.Camps)if(land==v.Map)Mark(camp.At,camp.Mark!);
   foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
   // Замеченная угроза: рамка на клетке и строка над картой.
   foreach(var n in v.Threats)Frame(SX(n.At),SY(n.At),40,40,Red);
@@ -164,6 +165,12 @@ partial class View {
     if(v.At(q)?.Role=="old")c=0xff81fc;
     if(v.At(q) is Being foe&&v.Threats.Contains(foe))c=Red;
     R(284+x*9,166+y*9,9,9,c);
+   }
+   // Свои лагеря: подпись на этой карте, строка под картой — о другой.
+   foreach(var (land,camp) in v.Camps){
+    if(land!=v.Map){Text(284,630,$"Метка «{camp.Mark}» {Regions.Get(land).Where}.",16,Gold,460);continue;}
+    int mx=284+camp.At.X*9,my=166+camp.At.Y*9,wide=Text(0,0,camp.Mark!,14,draw:false);R(mx,my,9,9,Gold);
+    int tx=mx+14+wide>740?mx-wide-6:mx+14;R(tx-3,my-6,wide+6,21,Ink);Text(tx,my-5,camp.Mark!,14,Gold);
    }
    Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
    int ym=166;

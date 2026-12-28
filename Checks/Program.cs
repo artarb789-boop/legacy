@@ -1233,3 +1233,38 @@ Check(many35>50&&Near35(v,left35).SetEquals(had35)&&had35.Any(p=>v.GroundAt(p)==
 // Прежний герой остаётся среди построек и ничего не закрывает.
 v.Folks.RemoveAll(n=>n.Role=="old");v.Next();var old35=v.Away[pass].Folks.Single(n=>n.Role=="old").At;Check(v.Away[pass].Built!.All(s=>s.At!=old35),"former hero does not stand in a building");
 Out(v);left35=Around35(v,v.Player);Check(v.BuiltAt(v.Player)==null&&Near35(v,left35).Any(p=>v.GroundAt(p)=='j'),"heir enters the built pass");
+// Личный склад и походная мастерская.
+Village Camp36(){var x=Out(Village.New());x.HP=10;x.Player=camp35;x.World.Hero.Give(Items.Board,6);foreach(var id in new[]{"crate","bench"})if(!x.Build(id,Village.Dir.Select(q=>camp35+q).First(q=>x.Unsuited(q)=="")))throw new Exception("camp");return x;}
+Box Crate36(Village x)=>x.BoxAt(x.Built!.First(s=>s.Id=="crate").At)!;
+Stack Own36(Village x,string id)=>x.World.Hero.Items.First(s=>s.Id==id);
+v=Camp36();v.World.Hero.Wood=3;v.World.Hero.Give(Items.Ore,1,0,0,"smith");int goods36=v.Turn;
+Check(v.Stow(Crate36(v),Own36(v,Items.Wood),2)&&v.Turn==goods36+1&&v.World.Hero.Wood==1&&v.Inside(Crate36(v)).Single() is {Id:Items.Wood,Count:2,Owner:null}&&Free(v,()=>v.Raze(Crate36(v).At))&&v.Unrazable(Crate36(v).At)=="Сначала освободи ящик.","crate stores goods and is not dismantled when full");
+Check(v.Stow(Crate36(v),Own36(v,Items.Ore),1)&&v.Inside(Crate36(v)).Any(s=>s.Owner=="smith"),"stolen thing stays stolen in the crate");
+v=Reload(v);Check(Json(Reload(v))==Json(v)&&v.Inside(Crate36(v)).Sum(s=>s.Count)==3,"goods survive reload");
+// Два источника: одна древесина из сумки, одна из ящика, без топора на верстаке.
+var club36=Crafts.Get("club");Check(v.Bench&&!v.World.Hero.Axe&&v.Sources(club36).Select(s=>s.Stored).SequenceEqual([0,1,2])&&v.Block(club36)!=""&&Free(v,()=>v.Craft("club")),"bag alone is not enough and nothing is taken silently");
+Check(Free(v,()=>v.Craft("club",Crate36(v),3))&&Free(v,()=>v.Craft("club",Crate36(v),-1))&&Free(v,()=>v.Craft("club",null,1)),"wrong shares are refused for free");
+int turn36=v.Turn;Check(v.Craft("club",Crate36(v),1)&&v.Turn==turn36+1&&v.World.Hero.Wood==0&&v.World.Hero.Count(Items.Club)==1&&v.Supply(Crate36(v),Items.Wood)==1,"club from two sources spends each unit once");
+Check(Free(v,()=>v.Craft("club",Crate36(v),2))&&v.Supply(Crate36(v),Items.Ore)==0,"empty stock and stolen goods do not go to work");
+// Удалённого доступа нет, одинаковые координаты на разных картах независимы.
+var far36=Crate36(v);v.Player=Regions.PassSign+new P(0,1);Check(Free(v,()=>v.Fetch(far36,v.Inside(far36).First(),1))&&Free(v,()=>v.Craft("club",far36,1))&&v.Sources(club36).Count==1,"no access from afar");
+v.Use(Regions.PassSign);v.Player=far36.At;Check(v.BoxAt(far36.At)==null&&!v.Reach(far36)&&Free(v,()=>v.Fetch(far36,v.Inside(far36).First(),1)),"no access from another land");
+v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,2);v.Build("crate",yard35);v.World.Hero.Give(Items.Cloth,1);v.Stow(Crate36(v),Own36(v,Items.Cloth),1);v=Out(v);(v.Built??=[]).Add(new(){At=yard35,Id="crate"});
+Check(!v.Inside(v.BoxAt(yard35)!).Any()&&v.Away[Regions.SolDol].Built!.Single().Items!.Single().Id==Items.Cloth,"same cell on two maps holds different goods");
+// Возвращение из города и нехватка места.
+v=Camp36();v.World.Hero.Wood=2;v.Stow(Crate36(v),Own36(v,Items.Wood),2);v.Player=Regions.PassSign+new P(0,1);v.Use(Regions.PassSign);v=Reload(v);Out(v);v.HP=10;v.Player=camp35;Check(v.Supply(Crate36(v),Items.Wood)==2,"goods wait for return from town");
+v.World.Hero.Give(Items.Ore,v.Room);Check(Free(v,()=>v.Craft("club",Crate36(v),2))&&v.Block(club36,Crate36(v),2).Contains("не поместится")&&Free(v,()=>v.Fetch(Crate36(v),v.Inside(Crate36(v)).First(),1)),"no room: nothing is spent");
+v.World.Hero.Lose(Items.Ore,1,0);Check(v.Craft("club",Crate36(v),2)&&Crate36(v).Site!.Items==null&&!Json(v).Contains("\"Items\":[]}"),"both units from the crate");
+// Общий ящик города тоже доступен, сундук хозяина — нет.
+v=Village.New();v.Player=new(23,40);v.World.Hero.Wood=2;v.World.Hero.Axe=true;v.Stow(free31,Own36(v,Items.Wood),2);Check(v.Sources(club36).Count==2&&v.Craft("club",free31,2)&&!v.Inside(free31).Any()&&Own36(v,Items.Axe).Wear==1,"common box feeds work, axe wears without a bench");
+v=Village.New();v.Player=chest31.At+new P(-1,0);Check(v.Sources(Crafts.Get("axe")).Count==1,"owner's chest is not a source");
+// Починка дерева у верстака, железо — только у горна.
+v=Camp36();v.World.Hero.Wood=1;v.World.Hero.Give(Items.Club,1,0,20);v.World.Hero.Give(Items.Axe,1,0,20);v.World.Hero.Give(Items.Ore,1);
+Check(Free(v,()=>v.Mend(Items.Axe,0,20,false))&&v.Mend(Items.Club,0,20,false)&&v.World.Hero.Count(Items.Club,0,0)==1&&v.World.Hero.Wood==0,"bench mends wood, not iron");
+// Метка лагеря: одна на карту, бесплатно, сохраняется.
+v=Camp36();P mark36=Crate36(v).At;turn36=v.Turn;Check(v.Camps.Count==0&&v.Name(mark36)&&v.Name(mark36)&&v.Turn==turn36&&v.Camps.Single() is {Map:pass} c36&&c36.Site.Mark=="Привал"&&v.Describe(mark36).StartsWith("Ящик «Привал»"),"camp gets a name for free");
+v.Name(v.Built!.First(s=>s.Id=="bench").At);Check(v.Camps.Single().Site.Id=="bench"&&Reload(v).Camps.Count==1,"one mark per map");
+v.Player=Regions.PassSign+new P(0,1);Check(!v.Name(mark36),"no renaming from afar");v.Use(Regions.PassSign);Check(v.Camps.Single().Map==pass,"camp is known from town");
+// Склад прежней жизни можно осмотреть, но не взять.
+v=Camp36();v.World.Hero.Wood=2;v.Stow(Crate36(v),Own36(v,Items.Wood),2);v.Next();Out(v);v.HP=10;v.Player=camp35;v.Folks.RemoveAll(n=>n.At==camp35);
+Check(v.Inside(Crate36(v)).Any()&&v.Reach(Crate36(v))&&Free(v,()=>v.Fetch(Crate36(v),v.Inside(Crate36(v)).First(),1))&&v.Sources(club36).Count==1&&!v.Bench&&v.Camps.Count==0&&v.Barred(Crate36(v))=="Это склад прежнего героя.","heir sees the old store but has no right to it");

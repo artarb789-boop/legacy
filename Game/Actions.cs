@@ -51,16 +51,20 @@ partial class View {
   bool own=v.BuiltAt(q)!=null,free=label==""&&q.Dist(v.Player)==1&&v.Passable(q)&&v.At(q)==null&&!v.Piles(q).Any();
   if(label!=""||loot.Count==0&&station=='\0'&&who==null&&box==null&&!own&&!free)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
   if(free)list.Add(new("Строить здесь","0 ходов","",x=>{OpenBuild(x,q);Request="build";return false;}));
+  if(own&&v.BuiltAt(q) is {Id:"bench"} work)list.Add(new("Изготовить","0 ходов",work.Life!=v.Id?"Это верстак прежнего героя.":q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{OpenCraft(x,'V');Request="craft";return false;}));
+  if(box?.Site!=null)list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
+  if(own&&v.BuiltAt(q) is Site mine&&mine.Life==v.Id)list.Add(new("Метка: "+(mine.Mark??"нет")+" → "+(Village.NextMark(mine)??"нет"),"0 ходов",q.Dist(v.Player)>1?"Встань рядом по прямой.":"",x=>{bool named=x.Name(q);Focus=q;return named;}));
   if(own)list.Add(new("Разобрать","1 ход",v.Unrazable(q),x=>x.Raze(q)));
-  if(box!=null)list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
+  if(box is {Site:null})list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
   if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
   if(who?.Shop!=null)list.Add(new("Торговать","0 ходов",v.Closed(who),x=>{OpenTrade(who);Request="trade";return false;}));
   if(station!='\0')list.Add(new("Изготовить","0 ходов","",x=>{OpenCraft(x,station);Request="craft";return false;}));
   list.AddRange(loot);
   list.Add(new("Осмотреть","0 ходов","",x=>{Inspect(x,q);return false;}));return list;
  }
+ static string Stock(Village v,Box b)=>"Внутри: "+(v.Inside(b).Any()?Village.Listed(v.Inside(b)):"пусто");
  static void Inspect(Village v,P q){
-  var detail=v.Describe(q);
+  var detail=v.Describe(q);if(v.BoxAt(q) is {Site:not null} box)detail+=". "+Stock(v,box)+".";
   if(v.Spot(q,Village.Altar)&&!v.Carry)detail=v.Restored?"Колокол восстановлен.":"Колокол без сердца. Ищи его за рекой.";
   else if(v.At(q) is Being n)detail+=" · здоровье "+n.Hp;
   else if(v.Piles(q).Any())detail=(v.Graves.Contains(q)?"У могилы: ":"На земле: ")+string.Join(", ",v.Piles(q).Select(s=>s.Title.ToLower()+" ×"+s.Count))+".";
@@ -88,7 +92,9 @@ partial class View {
    Text(x+310,r+7,a.Cost,14,a.Ready?Green:Muted,74);
   }
   string why=selected>=0&&list[selected].Reason!=""?list[selected].Reason:list[0].Reason;
-  Text(x+16,end+5,why==""?"ПКМ или Esc   Закрыть":why,16,why==""?Muted:Red,365);
+  // Содержимое своего склада видно сразу, полный список — в осмотре.
+  if(why==""&&v.BoxAt(q) is {Site:not null} box)Text(x+16,end+5,Stock(v,box),16,Paper,365);
+  else Text(x+16,end+5,why==""?"ПКМ или Esc   Закрыть":why,16,why==""?Muted:Red,365);
   Text(x+16,end+33,"Стрелки   Выбор       Enter   Выполнить",14,Muted,365);
  }
 }
