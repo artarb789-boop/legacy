@@ -2,7 +2,7 @@ using Legacy;
 partial class View {
  int recipe;
  string made="";
- const int CraftTop=184,CraftLine=34,MakeTop=560;
+ const int CraftTop=184,CraftLine=34,MakeTop=560,SiteTop=602;
  // Окно, которое просит открыть выбранный пункт меню.
  public string Request="";
  public void OpenCraft(Village v,char station='\0'){
@@ -20,6 +20,7 @@ partial class View {
   switch(k){
    case 27 or 67:return (false,true);
    case 13:return (MakeIt(v),false);
+   case 66:OpenBuild(v);Request="build";break;
    case 87 or 38:recipe=(recipe+Crafts.All.Length-1)%Crafts.All.Length;made="";break;
    case 83 or 40:recipe=(recipe+1)%Crafts.All.Length;made="";break;
   }
@@ -29,6 +30,7 @@ partial class View {
   if(x<244||x>1036||y<93||y>703)return (false,!right);
   int at=(y-CraftTop)/CraftLine;
   if(y>=CraftTop&&at<Crafts.All.Length&&x<500){recipe=at;made="";}
+  else if(!right&&x<500&&y>=SiteTop&&y<SiteTop+CraftLine-4){OpenBuild(v);Request="build";}
   else if(!right&&x>=520&&y>=MakeTop&&y<MakeTop+34)return (MakeIt(v),false);
   return (false,false);
  }
@@ -41,6 +43,7 @@ partial class View {
    Text(284,y+6,Items.Info(c.Item).Name,16,i==recipe?Paper:Muted);
    Text(400,y+7,can?"можно":"",14,Green);
   }
+  R(276,SiteTop,220,CraftLine-4,Edge);Text(284,SiteTop+6,"B",16,Gold);Text(308,SiteTop+6,"Строительство",16,Paper);
   var r=Crafts.All[recipe];int n=r.Amount(hero),q=r.Quality(hero),line=160;string why=v.Block(r);
   Text(528,line,Items.Title(r.Item,q)+" ×"+n,18,Gold);
   line=Wrap(528,line+28,Items.About(r.Item,q),470,16,Muted)+12;

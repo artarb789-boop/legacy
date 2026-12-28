@@ -48,7 +48,10 @@ partial class View {
   var loot=v.Piles(q).Take(4).SelectMany(s=>Lift(v,s).Select(a=>a with{Title=a.Title+" · "+s.Title.ToLower()})).Take(6).ToList();
   char station=v.TileAt(q) is 'F' or 'W'&&v.At(q)==null?v.TileAt(q):'\0';
   var who=v.Partner(q);var box=v.BoxAt(q);
-  if(label!=""||loot.Count==0&&station=='\0'&&who==null&&box==null)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  bool own=v.BuiltAt(q)!=null,free=label==""&&q.Dist(v.Player)==1&&v.Passable(q)&&v.At(q)==null&&!v.Piles(q).Any();
+  if(label!=""||loot.Count==0&&station=='\0'&&who==null&&box==null&&!own&&!free)list.Add(new(label==""?"Нет действия":label,label==""?"":"1 ход",why,label==""?null:x=>x.Use(q)));
+  if(free)list.Add(new("Строить здесь","0 ходов","",x=>{OpenBuild(x,q);Request="build";return false;}));
+  if(own)list.Add(new("Разобрать","1 ход",v.Unrazable(q),x=>x.Raze(q)));
   if(box!=null)list.Add(new("Открыть","0 ходов",v.Reach(box)?"":"Встань рядом по прямой.",x=>{OpenBox(x,box);Request="bag";return false;}));
   if(who!=null)list.Add(new("Говорить","0 ходов",v.Near(who)?"":"Встань рядом по прямой.",x=>{OpenTalk(x,who);Request="talk";return false;}));
   if(who?.Shop!=null)list.Add(new("Торговать","0 ходов",v.Closed(who),x=>{OpenTrade(who);Request="trade";return false;}));

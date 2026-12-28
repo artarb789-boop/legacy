@@ -16,7 +16,7 @@ partial class View {
   if(group==48)return group+variant;
   int mask=0;
   foreach(var d in Village.Dir){
-   char n=map.TileAt(p+d);
+   char n=map.GroundAt(p+d);
    if(group==16?n is 'd' or 'z' or 'U' or 'S' or 'e' or 'm' or 'r':t=='~'?n is '~' or 'n' or '+':n is ',' or '+' or '.' or 'S' or 'G' or 'w' or 'l'||n=='#'&&p.Y>33)continue;
    mask|=d.Y<0?1:d.X>0?2:d.Y>0?4:8;
   }
@@ -33,10 +33,10 @@ partial class View {
    D(u,v,w,h,c);if(rock){D(u,v,w,1,Mix(c,0xb9bcae,70));D(u,v+h-1,w,2,0x2a2d2e);}
   }
   if(!rock)return;
-  if(map.TileAt(p+new P(0,1))!='r'){D(0,27,40,13,0x2b2d2d);for(int i=0;i<40;i+=5)D(i,28+N(4),4,12,Mix(0x34383a,0x565a57,N(160)));D(0,26,40,2,0x858a80);}
-  if(map.TileAt(p+new P(0,-1))!='r')D(0,0,40,3,0x7d8278);
-  if(map.TileAt(p+new P(-1,0))!='r')D(0,0,3,40,0x5f6461);
-  if(map.TileAt(p+new P(1,0))!='r')D(37,0,3,40,0x2a2d2e);
+  if(map.GroundAt(p+new P(0,1))!='r'){D(0,27,40,13,0x2b2d2d);for(int i=0;i<40;i+=5)D(i,28+N(4),4,12,Mix(0x34383a,0x565a57,N(160)));D(0,26,40,2,0x858a80);}
+  if(map.GroundAt(p+new P(0,-1))!='r')D(0,0,40,3,0x7d8278);
+  if(map.GroundAt(p+new P(-1,0))!='r')D(0,0,3,40,0x5f6461);
+  if(map.GroundAt(p+new P(1,0))!='r')D(37,0,3,40,0x2a2d2e);
  }
  static void PaintTile(int id,int[] b){
   for(int i=0,k=id*6400;i<1600;i++,k+=4)b[i]=terrain[k]<<16|terrain[k+1]<<8|terrain[k+2];

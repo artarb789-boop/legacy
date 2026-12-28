@@ -1191,3 +1191,45 @@ v=Village.New();Meet(v,"smith");Check(Ask(v,Bran(v),"take") is {Terms:"обыч�
 Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,1,1);Meet(v,"smith");
 Check(Ask(v,Bran(v),"deliver") is {Ready:false,Reason:"Нужно обычное качество."}&&Free(v,()=>v.Say(Bran(v),"deliver").spent)&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Money==0&&v.Job(Bran(v)) is {Count:2,Reserve:8,Done:0},"wrong quality costs nothing and is not taken");
 v.World.Hero.Give(Items.Ore,1);all34=Purse34(v);Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:true} part34&&part34.Text.Contains("×1 за 4")&&Do34(v,"smith","deliver")&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Count(Items.Ore,0)==0&&v.World.Hero.Money==4&&v.Job(Bran(v)) is {Count:1,Reserve:4,Done:1}&&Raw33(v,forge33)==1&&Purse34(v)==all34,"mixed bag gives only plain ore");
+// Строительство на местности.
+P yard35=new(17,24);
+Village Site35(int boards){var x=Village.New();x.Player=new(16,24);x.World.Hero.Give(Items.Board,boards);return x;}
+v=Site35(3);Check(v.Unbuildable(Plans.Get("crate"),yard35)==""&&v.Turn==0&&!Json(v).Contains("Built"),"looking at a site is free");
+Check(Free(v,()=>v.Build("bench",yard35))&&Free(v,()=>v.Build("crate",new(18,24)))&&Free(v,()=>v.Build("crate",v.Player))&&Free(v,()=>v.Build("crate",new(16,23))),"no boards, far cell, own cell and road are refused for free");
+Check(v.Build("crate",yard35)&&v.Turn==1&&v.World.Hero.Count(Items.Board)==1&&v.TileAt(yard35)=='K'&&v.GroundAt(yard35)==Village.Tile(yard35)&&!v.Passable(yard35)&&v.Describe(yard35)=="Ящик · построено тобой","crate stands and ground is kept");
+Check(Free(v,()=>v.Build("crate",yard35))&&Free(v,()=>v.Use(yard35))&&!v.Step(new(1,0))&&v.Turn==1,"taken site is refused");
+v=Reload(v);Check(Json(Reload(v))==Json(v)&&v.BuiltAt(yard35) is {Id:"crate",Life:0},"building survives reload");
+// Вторая местность: те же координаты независимы.
+v=Out(v);v.HP=10;P camp35=new(26,12);v.Player=camp35;v.World.Hero.Give(Items.Board,4);var place35=Village.Dir.Select(q=>camp35+q).First(q=>v.Unsuited(q)=="");
+Check(v.BuiltAt(yard35)==null&&v.Build("bench",place35)&&v.TileAt(place35)=='V'&&v.Built!.Count==1&&v.Away[Regions.SolDol].Built!.Single().At==yard35,"each land has its own buildings");
+v=Reload(v);v.Player=Regions.PassSign+new P(0,1);Check(v.Use(Regions.PassSign)&&v.BuiltAt(yard35)!=null&&v.BuiltAt(place35)==null&&v.Away[pass].Built!.Single().At==place35,"camp waits on the pass");
+// Разборка: половина досок, лишнее на земле, постройка другой жизни не разбирается.
+v.Player=new(16,24);int boards35=v.World.Hero.Count(Items.Board);Check(Free(v,()=>v.Raze(new(15,24)))&&v.Raze(yard35)&&v.World.Hero.Count(Items.Board)==boards35+1&&v.Built==null&&v.Passable(yard35)&&v.TileAt(yard35)==Village.Tile(yard35),"dismantling returns half and frees the cell");
+v=Site35(4);v.Build("bench",yard35);v.World.Hero.Give(Items.Board,v.Room*2-1);Check(v.Raze(yard35)&&v.World.Hero.Count(Items.Board)==v.Room*2&&v.Piles(yard35).Single() is {Id:Items.Board,Count:1},"full bag leaves boards on the ground");
+Check(Free(v,()=>v.Build("crate",yard35)),"things on the ground are not covered");
+v=Site35(2);v.Build("crate",yard35);v.Player=new(16,30);v.Next();v.Player=new(16,24);Check(Free(v,()=>v.Raze(yard35))&&v.Describe(yard35).Contains("Ивар"),"heir does not dismantle what is not his");
+// Чужое, проходы и настил.
+string Why35(Village x,P from,P to){x.Player=from;return x.Unsuited(to);}
+v=Village.New();Check(Why35(v,new(15,12),new(16,12))=="Это чужой двор."&&Why35(v,new(8,42),new(8,41))=="Это чужой двор."&&Why35(v,new(16,17),new(17,17))==""&&Why35(v,Village.Gate+new P(0,-1),new(15,48))=="Дорогу не застраивают."&&Why35(v,new(17,16),new(18,16))=="Здесь ходят жители и путники.","houses, roads and usual places stay free");
+v=Out(Village.New());Check(Why35(v,new(23,26),new(23,27))=="Так перекроется проход."&&Why35(v,new(23,27),new(23,28))=="Так перекроется проход.","adit entrance stays open");
+var step35=wet[0];v=Village.New();v.Planks.Add(step35);Check(Why35(v,step35+new P(-1,0),step35)=="На мосту и настиле не строят."&&v.Planks.Contains(step35),"planks are kept");
+// Застроить всё, что разрешено, в обеих местностях: каждое место остаётся доступным.
+HashSet<P> Around35(Village x,P from){var seen=new HashSet<P>{from};var todo=new Queue<P>(seen);while(todo.TryDequeue(out var p))foreach(var k in Village.Dir)if(x.Passable(p+k)&&seen.Add(p+k))todo.Enqueue(p+k);return seen;}
+HashSet<P> Near35(Village x,HashSet<P> zone)=>[..Enumerable.Range(0,x.Land.W*x.Land.H).Select(i=>new P(i%x.Land.W,i/x.Land.W)).Where(p=>"GUjFW=OACS".Contains(x.GroundAt(p))||x.At(p)?.Role=="old").Where(p=>Village.Dir.Any(k=>zone.Contains(p+k)))];
+int Fill35(Village x,P home,int order){
+ int count=0;var zone=Around35(x,home).OrderBy(p=>Village.Noise(p.X,p.Y,order)).ToList();
+ foreach(var p in zone){
+  if(Village.Dir.Select(k=>p+k).Where(q=>x.Passable(q)&&x.At(q)==null).Cast<P?>().FirstOrDefault() is not P from)continue;
+  x.Player=from;if(x.Unsuited(p)!="")continue;(x.Built??=[]).Add(new(){At=p,Id="crate"});count++;
+ }
+ x.Player=home;return count;
+}
+v=Village.New();P home35=new(16,24);v.Player=home35;var had35=Near35(v,Around35(v,home35));int many35=Fill35(v,home35,5);var left35=Around35(v,home35);
+Check(many35>100&&Near35(v,left35).SetEquals(had35)&&v.Built!.All(s=>Village.Dir.Any(k=>left35.Contains(s.At+k)))&&left35.Contains(Village.Ruins)&&left35.Contains(Village.Table+new P(0,1)),$"town full of {many35} crates keeps every way");
+var seen35=new HashSet<P>();for(int i=0;i<400;i++){v.Wait();foreach(var n in v.Folks.Where(n=>n.Role!="wolf"))seen35.Add(n.At);}
+Check(new P[]{new(22,18),new(21,17),new(12,17),new(11,22),new(18,19),new(8,42),new(10,40)}.All(seen35.Contains),"people still walk their rounds");
+v=Out(Village.New());v.HP=10;v.Folks.Add(new(){Name="Рада",Role="old",Old=0,At=new(26,20),Home=new(26,20)});var top35=v.Player;had35=Near35(v,Around35(v,top35));many35=Fill35(v,top35,9);left35=Around35(v,top35);
+Check(many35>50&&Near35(v,left35).SetEquals(had35)&&had35.Any(p=>v.GroundAt(p)=='j')&&v.Built!.All(s=>Village.Dir.Any(k=>left35.Contains(s.At+k))),$"pass full of {many35} crates keeps every way");
+// Прежний герой остаётся среди построек и ничего не закрывает.
+v.Folks.RemoveAll(n=>n.Role=="old");v.Next();var old35=v.Away[pass].Folks.Single(n=>n.Role=="old").At;Check(v.Away[pass].Built!.All(s=>s.At!=old35),"former hero does not stand in a building");
+Out(v);left35=Around35(v,v.Player);Check(v.BuiltAt(v.Player)==null&&Near35(v,left35).Any(p=>v.GroundAt(p)=='j'),"heir enters the built pass");

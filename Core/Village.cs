@@ -303,7 +303,9 @@ public sealed partial class Village : IJsonOnDeserialized {
  public static bool Open(P p)=>Walkable(Tile(p));
  static bool Walkable(char t)=>" .+:,cdzem".Contains(t);
  // Tile и Open описывают исходную карту. Игра, осмотр и отрисовка берут клетку с учётом изменений мира.
- public char TileAt(P p)=>Stumps.Contains(p)?'s':Planks.Contains(p)?'n':Land.Tile(p);
+ public char TileAt(P p)=>BuiltAt(p)?.Plan.Tile??GroundAt(p);
+ // Покрытие без построек героя.
+ public char GroundAt(P p)=>Stumps.Contains(p)?'s':Planks.Contains(p)?'n':Land.Tile(p);
  public bool Passable(P p)=>TileAt(p) is char t&&(t is 's' or 'n'||Walkable(t));
  public static bool Edge(P p)=>p.X<1||p.Y<1||p.X>=W-1||p.Y>=H-1;
  public bool Rim(P p)=>p.X<1||p.Y<1||p.X>=Land.W-1||p.Y>=Land.H-1;
@@ -317,6 +319,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).All(l=>l.Owner!=null)?" · чужое, хозяин "+Property.Name(s.Owner!):"")+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
   if(BoxAt(p) is Box box)return box.Name+(box.Owner!=""?" · чужое имущество":" · для всех");
+  if(BuiltAt(p) is Site site)return site.Plan.Name+(site.Life==Id?" · построено тобой":" · строил прежний герой, "+World.Lives[site.Life].Name);
   return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Working(Items.Axe)!=null?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):World.Hero.Axe?" · топор сломан":" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>(World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья")+Keeper('F'),'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол"+Keeper('W'),'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
  public P? Nearby(){
@@ -330,6 +333,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   if(TileAt(Player) is not ('+' or 'n'))foreach(var p in spots)if(Workable(p))return p;
   foreach(var p in spots)if(Handy(p)!=null)return p;
   foreach(var p in spots)if(Alien(p)!=null)return p;
+  foreach(var p in spots)if(BuiltAt(p)!=null)return p;
   return null;
  }
  // Что можно прочесть или осмотреть без расхода хода.
@@ -384,6 +388,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   }else if(Handy(p) is Loot pile)return PickUp(p,pile.Id,pile.Quality,pile.Count,pile.Wear);
   else if(BoxAt(p) is Box box){Add(box.Name+". Открой его: E, щелчок или ПКМ.");return false;}
   else if(Alien(p) is Loot alien){Add(Property.Whose(alien.Owner!)+" Взять её можно только нарочно: I или ПКМ.");return false;}
+  else if(BuiltAt(p) is Site site){Add(site.Plan.Name+". "+site.Plan.Text+" Разобрать можно в окне строительства или ПКМ.");return false;}
   else if(Graves.Contains(p)){Add("В камне вырезана метка прежнего героя.");return false;}
   else if(Exit(p) is string to)return Travel(to);
   else if(TileAt(p)=='j'&&!Read)Study();
@@ -603,9 +608,9 @@ public sealed partial class Village : IJsonOnDeserialized {
  void Clock(){Turn++;if(Turn%60==0)World.Tick();}
  // Оставляет текущую местность замороженной и открывает другую с того места, где она остановилась.
  void Enter(string id,Area next){
-  Away[Map]=new(){Local=Local,Folks=Folks,Graves=Graves,Stumps=Stumps,Planks=Planks,Ground=Ground};
+  Away[Map]=new(){Local=Local,Folks=Folks,Graves=Graves,Stumps=Stumps,Planks=Planks,Ground=Ground,Built=Built};
   Away.Remove(id);Map=id;Paused=Turn-next.Local;
-  Folks=next.Folks;Graves=next.Graves;Stumps=next.Stumps;Planks=next.Planks;Ground=next.Ground;Facing=default;
+  Folks=next.Folks;Graves=next.Graves;Stumps=next.Stumps;Planks=next.Planks;Ground=next.Ground;Built=next.Built;Facing=default;
  }
  // Переход стоит ровно один общий ход. Местный ход при этом не идёт ни там, ни здесь.
  bool Travel(string id){
@@ -619,9 +624,10 @@ public sealed partial class Village : IJsonOnDeserialized {
  static P Entry(string id)=>id==Regions.SolDol?Gate+new P(0,-1):Regions.PassSign+new P(0,1);
  // Прежний герой за городом стоит на месте, поэтому не должен закрывать дорогу.
  // Ближайшая к from клетка не у выхода и не у журнала, без которой остальные места по-прежнему связаны.
- static P Aside(string id,List<Being> folks,HashSet<P> stumps,HashSet<P> planks,P from,P? hero){
+ static P Aside(string id,List<Being> folks,HashSet<P> stumps,HashSet<P> planks,P from,P? hero,List<Site>? built=null){
   var land=Regions.Get(id);
-  bool Free(P p)=>Walkable(land.Tile(p))||stumps.Contains(p)||planks.Contains(p);
+  bool Site(P p)=>built!=null&&built.Any(s=>s.At==p);
+  bool Free(P p)=>!Site(p)&&(Walkable(land.Tile(p))||stumps.Contains(p)||planks.Contains(p));
   var still=folks.Where(n=>n.Role=="old"&&n.Hp>0).Select(n=>n.At).ToHashSet();
   List<P> Reach(P start,Func<P,bool> open){
    var seen=new HashSet<P>{start};var order=new List<P>{start};
@@ -631,7 +637,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   P entry=Entry(id);
   var all=id==Regions.SolDol?null:Reach(entry,p=>Free(p)&&!still.Contains(p)).ToHashSet();
   foreach(var p in Reach(from,Free)){
-   if(p==hero||p==entry||folks.Any(n=>n.At==p&&n.Hp>0)||Dir.Any(d=>land.Tile(p+d) is 'G' or 'U' or 'j'))continue;
+   if(p==hero||p==entry||folks.Any(n=>n.At==p&&n.Hp>0)||Dir.Any(d=>land.Tile(p+d) is 'G' or 'U' or 'j'||Site(p+d)))continue;
    // В городе прежний герой уходит сам, достаточно освободить ворота.
    if(all==null||all.Contains(p)&&Reach(entry,q=>q!=p&&all.Contains(q)).Count==all.Count-1)return p;
   }
@@ -650,7 +656,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   while(todo.TryDequeue(out var p)){
    if(!a.Folks.Any(n=>n.At==p&&n.Hp>0))return p;
    foreach(var q in Dir.Select(d=>p+d))
-    if(steps[p]<4&&(Walkable(land.Tile(q))||a.Stumps.Contains(q)||a.Planks.Contains(q))&&steps.TryAdd(q,steps[p]+1))todo.Enqueue(q);
+    if(steps[p]<4&&a.Built?.Any(s=>s.At==q)!=true&&(Walkable(land.Tile(q))||a.Stumps.Contains(q)||a.Planks.Contains(q))&&steps.TryAdd(q,steps[p]+1))todo.Enqueue(q);
   }
   return null;
  }
@@ -705,7 +711,7 @@ public sealed partial class Village : IJsonOnDeserialized {
    int idx=Id;
    if(Armed)TakenBy=idx;
    if(Carry){Heart=Player;HeartIn=Map;World.Key.Owner=-1;}
-   var place=Aside(Map,Folks,Stumps,Planks,Player,null);
+   var place=Aside(Map,Folks,Stumps,Planks,Player,null,Built);
    Folks.Add(new Being{Name=old.Name,Role="old",At=place,Home=place,Old=idx});
   }
   // Новый герой приходит в Соль-Дол. Прежняя местность замирает вместе с оставшимся там героем.
