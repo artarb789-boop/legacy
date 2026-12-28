@@ -41,6 +41,7 @@ public sealed partial class Village {
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
     list.Add(new("shop","Торговать",false,Refusal!=""?Refusal:Owed(a)));Amend(a,list);
     if(Refusal==""&&Claim(a)==null&&Shabby is Stack old)list.Add(new("mend",$"Починить: {old.Title.ToLower()}, монет {Fee(old)}",true,Unfixed(old,true)));
+    list.Add(new("work","Как идёт работа?"));
     list.Add(new("blade","Что скажешь о клинке?"));
     if(a.Memories.Any(m=>m.Kind=="theft"))list.Add(new("theft","Расскажи о краже"));
     if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
@@ -52,6 +53,7 @@ public sealed partial class Village {
     list.Add(new("lesson","Взять урок плотницкого дела",true,Taught(a)?"Урок уже был.":""));
     list.Add(new("shop","Торговать",false,Owed(a)));Amend(a,list);
     if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
+    list.Add(new("work","Как идёт работа?"));
     list.Add(new("road","Как дойти до штольни?"));list.Add(new("boards","Как сделать доски и настил?"));break;
    case "old":
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
@@ -87,6 +89,7 @@ public sealed partial class Village {
   return (HP<=0?line:Near(a)?line:line+" "+a.Name+" уходит по своим делам.",true);
  }
  string Answer(Being a,string id)=>(a.Role,id) switch{
+  ("smith" or "sawyer","work")=>Toiling(a),
   (_,Taken)=>Quote(Account(a,a.Memories.Last(m=>m.Kind==Taken))),
   ("smith","blade")=>Paid?"«С «Зарёй» всё честно, она твоя. Забирай со стола».":Stocked?"«Это «Заря», лучшая моя работа. Отдам за одну руду, жила к западу от кузницы».":Legal?"«С «Зарёй» всё честно. Она больше не моя».":a.Memories.LastOrDefault(m=>m.Kind=="theft"&&m.Closed<0) is Memory m?(m.Life==Id?"«Ты знаешь, где он. Верни мне или Льву».":$"«Его украли у меня на глазах. Вор — {World.Lives[m.Life].Name}, с тебя спроса нет»."):"«Стол пуст. Кто взял клинок, я не видел».",
   ("smith","theft")=>Quote(Story(a,a.Memories.Last(m=>m.Kind=="theft"))),

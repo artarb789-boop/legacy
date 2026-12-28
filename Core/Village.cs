@@ -311,13 +311,13 @@ public sealed partial class Village : IJsonOnDeserialized {
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
   if(p==Player)return World.Hero.Name+" · ты"+(World.Hero.Wound?" · "+Hurt:"");
-  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"});
+  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"})+(Doing(a) is var doing&&doing!=""?" · "+doing:"");
   if(p==Blade)return "Клинок «Заря» · урон 4";
   if(p==Relic)return "Сердце шагохода";
   if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).All(l=>l.Owner!=null)?" · чужое, хозяин "+Property.Name(s.Owner!):"")+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
   if(Graves.Contains(p))return "Могила · след прежней жизни";
   if(BoxAt(p) is Box box)return box.Name+(box.Owner!=""?" · чужое имущество":" · для всех");
-  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Working(Items.Axe)!=null?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):World.Hero.Axe?" · топор сломан":" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья",'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол",'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
+  return TileAt(p) switch{'T'=>(Noise(p.X,p.Y)%3==0?"Старый дуб":"Старая ель")+(Rim(p)?" · край леса":World.Hero.Working(Items.Axe)!=null?Take==0?" · сумка полна":" · древесина +"+Take+(Take<World.Hero.Yield?", места только на "+Take:""):World.Hero.Axe?" · топор сломан":" · нужен топор из горна"),'s'=>"Низкий пень",'='=>"Верстак",'O'=>"Железная жила",'A'=>"Колокол",'F'=>(World.Hero.Axe?"Горн · топор уже есть":"Горн · топор за 1 руду, чтобы рубить деревья")+Keeper('F'),'B'=>"Бочка",'#'=>"Каменная стена",'~'=>Town?"Быстрая река":"Горный ручей",'n'=>"Настил",'+'=>"Мост",'.'=>"Доски",','=>"Тракт",'c'=>"Грядки",':'=>"Камни руин",'o'=>"Валун",'f'=>"Ограда",'W'=>"Распилочный стол"+Keeper('W'),'L'=>"Поленница",'S'=>Town?"Указатель слободы":"Указатель",'G'=>"Южные ворота · путь на Железный перевал",'U'=>"Указатель · дорога в Соль-Дол",'r'=>"Скала",'d'=>"Горная тропа",'z'=>"Осыпь",'e'=>"Вход в штольню",'m'=>"Пол штольни",'j'=>"Журнал горняка",'v'=>"Вагонетка",'b'=>"Кровать",'t'=>"Обеденный стол",'h'=>"Домашний очаг",'w'=>"Колодец",'l'=>"Фонарь",'k'=>"Тележка с дровами",'x'=>"Козлы с топором",_=>"Трава"};
  }
  public P? Nearby(){
   P[] spots=[Player,..Dir.Select(d=>Player+d)];
@@ -674,8 +674,9 @@ public sealed partial class Village : IJsonOnDeserialized {
     }else if(now%3!=0||a.Role=="guard"&&Thefts>=2)Walk(a,Player);
     continue;
    }
+   Toil(a,now);
    if(now%2!=0)continue;
-   P target=!Town?a.Home:a.Role switch{
+   P target=!Town?a.Home:Post(a,now)??a.Role switch{
     "smith"=>now%64<32?new(13,12):new(22,18),
     "guard"=>Thefts>=2?new(16,14):now%40<20?new(21,17):new(12,17),
     "villager"=>now%32<16?new(11,22):new(18,19),

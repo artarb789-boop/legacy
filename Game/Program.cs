@@ -210,6 +210,9 @@ class App {
    victim.Remember("theft",0,0,1);world.Sword=Village.Table;view.OpenTalk(world,victim);view.TalkKey(world,40);Shot("OwnerRefuses");
    overlay="trade";view.OpenTrade(victim);Shot("OwnerTrade");
    overlay="bag";world.Player=new(17,10);victim.At=new(22,18);view.OpenBox(world,Property.Boxes[1]);view.OpenBag();view.BagKey(world,68);Shot("Unseen");overlay="";
+   world=Village.New();victim=world.Folks.First(n=>n.Role=="smith");world.Player=victim.At+new P(1,0);overlay="talk";view.OpenTalk(world,victim);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="work"));Shot("WorkNoOre");
+   world.World.Hero.Give(Items.Ore,2);world.Deal(victim,false,Items.Ore,0,2);for(int i=0;i<8;i++)world.Wait();world.Player=victim.At+new P(0,1);view.OpenTalk(world,victim);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="work"));Shot("WorkForge");
+   overlay="";view.Focus=victim.At;Shot("WorkSeen");view.Focus=null;while(victim.Shop!.Count(Items.Axe,0)<2)world.Wait();world.Player=victim.At+new P(0,1);overlay="trade";view.OpenTrade(victim);Shot("WorkDone");overlay="";
    overlay="";return;
   }
   try{
