@@ -213,6 +213,10 @@ class App {
    world=Village.New();victim=world.Folks.First(n=>n.Role=="smith");world.Player=victim.At+new P(1,0);overlay="talk";view.OpenTalk(world,victim);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="work"));Shot("WorkNoOre");
    world.World.Hero.Give(Items.Ore,2);world.Deal(victim,false,Items.Ore,0,2);for(int i=0;i<8;i++)world.Wait();world.Player=victim.At+new P(0,1);view.OpenTalk(world,victim);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="work"));Shot("WorkForge");
    overlay="";view.Focus=victim.At;Shot("WorkSeen");view.Focus=null;while(victim.Shop!.Count(Items.Axe,0)<2)world.Wait();world.Player=victim.At+new P(0,1);overlay="trade";view.OpenTrade(victim);Shot("WorkDone");overlay="";
+   world=Village.New();victim=world.Folks.First(n=>n.Role=="smith");world.World.Hero.Give(Items.Ore,1);world.Player=victim.At+new P(0,1);overlay="talk";view.OpenTalk(world,victim);Shot("OrderOffer");
+   view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="take"));world.Player=victim.At+new P(0,1);Shot("OrderTaken");
+   view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="deliver"));world.Player=victim.At+new P(0,1);Shot("OrderPart");
+   world.World.Hero.Give(Items.Ore,1);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="deliver"));world.Player=victim.At+new P(0,1);view.OpenTalk(world,victim);Shot("OrderThanks");overlay="";
    overlay="";return;
   }
   try{
@@ -223,7 +227,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.7.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.8.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);
