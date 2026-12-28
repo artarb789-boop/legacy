@@ -1,6 +1,6 @@
 namespace Legacy;
-// Вариант ответа. Deed — дело, которое стоит ход. Reason — почему оно сейчас недоступно.
-public sealed record Reply(string Id,string Text,bool Deed=false,string Reason=""){
+// Вариант ответа. Deed — дело, которое стоит ход. Reason — почему оно сейчас недоступно. Terms — условие, которое видно до выбора.
+public sealed record Reply(string Id,string Text,bool Deed=false,string Reason="",string Terms=""){
  public bool Ready=>Reason=="";
 }
 // Разговор: реплики и расспросы бесплатны, вещи и ход тратит только явно выбранное дело.

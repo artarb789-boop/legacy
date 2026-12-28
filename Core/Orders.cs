@@ -22,26 +22,28 @@ public sealed partial class Village {
  }
  // Свой открытый заказ у этого мастера.
  public Order? Job(Being a)=>a.Shop?.Order is Order o&&o.Life==Id?o:null;
- // Чужое сдать можно, но не самому хозяину. Сначала идёт своё.
- int Ready(Being a,Order o)=>World.Hero.Items.Where(s=>s.Id==o.Id&&s.Owner!=a.Role).Sum(s=>s.Count);
+ const string Plain="обычное качество";
+ // Что подходит под заказ: нужная вещь обычного качества. Чужое сдать можно, но не самому хозяину. Сначала идёт своё.
+ static bool Fits(Being a,Order o,Stack s)=>s.Id==o.Id&&s.Quality==0&&s.Owner!=a.Role;
+ int Ready(Being a,Order o)=>World.Hero.Items.Where(s=>Fits(a,o,s)).Sum(s=>s.Count);
  static string Lot(string id,int count)=>Items.Info(id).Name.ToLower()+" ×"+count;
  void Bargain(Being a,List<Reply> list){
   if(Job(a) is Order o){
    int n=Math.Min(o.Count,Ready(a,o));
-   list.Add(new("deliver",n>0?$"По заказу: {Lot(o.Id,n)} за {n*o.Price}":"Сдать по заказу",true,n>0?"":$"Осталось: {Lot(o.Id,o.Count)}."));
+   list.Add(new("deliver",n>0?$"По заказу: {Lot(o.Id,n)} за {n*o.Price}":"Сдать по заказу",true,n>0?"":World.Hero.Items.Any(s=>s.Id==o.Id&&s.Quality!=0&&s.Owner!=a.Role)?$"Нужно {Plain}.":$"Осталось: {Lot(o.Id,o.Count)}.",Plain));
    list.Add(new("quit","Отказаться от заказа",true));
-  }else if(Offer(a) is Order f)list.Add(new("take",$"Взять заказ: {Lot(f.Id,f.Count)} по {f.Price}",true));
+  }else if(Offer(a) is Order f)list.Add(new("take",$"Взять заказ: {Lot(f.Id,f.Count)} по {f.Price}",true,"",Plain));
  }
  string TakeOrder(Being a){
   var o=Offer(a)!;var shop=a.Shop!;
   o.Reserve=o.Count*o.Price;shop.Money-=o.Reserve;shop.Order=o;
-  Add($"Заказ принят. {a.Name} ждёт: {Lot(o.Id,o.Count)}, обычное качество, по {o.Price}. Отложено монет: {o.Reserve}.");
+  Add($"Заказ принят. {a.Name} ждёт: {Lot(o.Id,o.Count)}, {Plain}, по {o.Price}. Отложено монет: {o.Reserve}.");
   return $"«По рукам: {Lot(o.Id,o.Count)}, по {o.Price} за штуку. Отложу монет: {o.Reserve}. Сдавать можно частями».";
  }
  // Оплата только за сданное. Вещь уходит из сумки сразу в запас мастерской, поэтому второй раз её не продать.
  string Deliver(Being a){
   var o=Job(a)!;var shop=a.Shop!;var hero=World.Hero;int n=Math.Min(o.Count,Ready(a,o)),left=n;
-  foreach(var s in hero.Items.Where(s=>s.Id==o.Id&&s.Owner!=a.Role).OrderBy(s=>s.Owner!=null).ToList()){
+  foreach(var s in hero.Items.Where(s=>Fits(a,o,s)).OrderBy(s=>s.Owner!=null).ToList()){
    int part=Math.Min(left,s.Count);if(part==0)break;
    left-=part;hero.Lose(s.Id,part,s.Quality,s.Wear,s.Owner);
   }

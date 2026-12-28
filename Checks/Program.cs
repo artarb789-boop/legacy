@@ -1186,6 +1186,11 @@ v=Village.New();Do34(v,"sawyer","take");v.Next();Check(Zhdan(v).Shop is {Order:n
 // Чужое: хозяину его руду не сдать, при открытом деле заказов нет.
 v=Village.New();Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,1,0,0,"smith");Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:false},"owner does not pay for his own ore");
 v=Steal32(facing32,1);Meet(v,"smith");Check(Ask(v,Bran(v),"take")==null&&v.Offer(Bran(v))!=null,"no orders for a known thief");
+// Качество в заказе: видно до принятия, другое качество не принимается.
+v=Village.New();Meet(v,"smith");Check(Ask(v,Bran(v),"take") is {Terms:"обычное качество",Ready:true} offer34&&offer34.Text.Contains("×2 по 4")&&v.Turn==0&&Bran(v).Shop!.Order==null,"offer shows count, price and quality before the deal");
+Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,1,1);Meet(v,"smith");
+Check(Ask(v,Bran(v),"deliver") is {Ready:false,Reason:"Нужно обычное качество."}&&Free(v,()=>v.Say(Bran(v),"deliver").spent)&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Money==0&&v.Job(Bran(v)) is {Count:2,Reserve:8,Done:0},"wrong quality costs nothing and is not taken");
+v.World.Hero.Give(Items.Ore,1);all34=Purse34(v);Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:true} part34&&part34.Text.Contains("×1 за 4")&&Do34(v,"smith","deliver")&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Count(Items.Ore,0)==0&&v.World.Hero.Money==4&&v.Job(Bran(v)) is {Count:1,Reserve:4,Done:1}&&Raw33(v,forge33)==1&&Purse34(v)==all34,"mixed bag gives only plain ore");
 // Строительство на местности.
 P yard35=new(17,24);
 Village Site35(int boards){var x=Village.New();x.Player=new(16,24);x.World.Hero.Give(Items.Board,boards);return x;}
