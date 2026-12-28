@@ -91,6 +91,7 @@ partial class View {
    Mark(Regions.PassSign,"В Соль-Дол",Green);Mark(Regions.Fork,"Развилка");Mark(Regions.AditSign,"Штольня");Mark(Regions.Journal,"Журнал");
   }
   foreach(var (land,camp) in v.Camps)if(land==v.Map)Mark(camp.At,camp.Mark!);
+  foreach(var (land,camp) in v.Traces)if(land==v.Map)Mark(camp.At,camp.Mark!,Muted);
   foreach(var n in v.Folks.Where(n=>n.Hp>0&&n.Role!="wolf"&&n.At.Y!=p.Y+1))Mark(n.At,n.Name,n.Role=="guard"&&v.Wanted?Red:Paper);
   // Замеченная угроза: рамка на клетке и строка над картой.
   foreach(var n in v.Threats)Frame(SX(n.At),SY(n.At),40,40,Red);
@@ -167,10 +168,12 @@ partial class View {
     R(284+x*9,166+y*9,9,9,c);
    }
    // Свои лагеря: подпись на этой карте, строка под картой — о другой.
-   foreach(var (land,camp) in v.Camps){
-    if(land!=v.Map){Text(284,630,$"Метка «{camp.Mark}» {Regions.Get(land).Where}.",16,Gold,460);continue;}
-    int mx=284+camp.At.X*9,my=166+camp.At.Y*9,wide=Text(0,0,camp.Mark!,14,draw:false);R(mx,my,9,9,Gold);
-    int tx=mx+14+wide>740?mx-wide-6:mx+14;R(tx-3,my-6,wide+6,21,Ink);Text(tx,my-5,camp.Mark!,14,Gold);
+   bool told=false;
+   foreach(var (land,camp) in v.Camps.Concat(v.Traces)){
+    int tint=camp.Holder==v.Id?Gold:Muted;
+    if(land!=v.Map){if(!told)Text(284,630,$"{(camp.Holder==v.Id?"Метка":"Лагерь без хозяина")} «{camp.Mark}» {Regions.Get(land).Where}.",16,tint,460);told=true;continue;}
+    int mx=284+camp.At.X*9,my=166+camp.At.Y*9,wide=Text(0,0,camp.Mark!,14,draw:false);R(mx,my,9,9,tint);
+    int tx=mx+14+wide>740?mx-wide-6:mx+14;R(tx-3,my-6,wide+6,21,Ink);Text(tx,my-5,camp.Mark!,14,tint);
    }
    Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
    int ym=166;
@@ -200,7 +203,7 @@ partial class View {
     "dead"=>["Мир сохранит следы твоей жизни.","Вещи остались на земле. Могила отмечена крестом.","Enter   Начать следующую жизнь     Esc   Выйти"],
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Выбрать героя для новой деревни"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
-    "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
+    "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч и право на лагерь.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
     _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. Чужое берут только нарочно: сундук или ПКМ. Заказы мастеров — в разговоре.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Бран берёт руду за клинок или монеты, продаёт стёганку. У Ждана доски и мешок.","Руда у горна — топор. C — рецепты. Износ топора и дубинки чинят в окне I.","Дерево рубят топором. Доска или древесина — настил через воду.","Если стражник настиг тебя, верни меч: E рядом с ним или с Браном.","Яра лечит и продаёт перевязи. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","L — оставить героя. Каждый ход сохраняется автоматически."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;

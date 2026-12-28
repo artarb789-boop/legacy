@@ -20,7 +20,7 @@ public sealed partial class Village {
   if(Post(a,now)!=a.At)return;
   var t=Trades.Of(a.Role)!;var shop=a.Shop!;
   if(++shop.Work<t.Turns)return;
-  shop.Work=0;shop.Change(t.Input,0,-1);shop.Change(t.Output,0,t.Count);
+  shop.Work=0;shop.Change(t.Input,0,-1);shop.Change(t.Output,0,t.Count,tale:Signed(t.Output,null,a.Role));
   if(Sees(a.At,Player))Add($"{a.Name}: готово — {Items.Title(t.Output,0).ToLower()}{(t.Count>1?" ×"+t.Count:"")}. Теперь в лавке.");
  }
  // Чем мастер занят прямо сейчас. Пустая строка — не у станка.

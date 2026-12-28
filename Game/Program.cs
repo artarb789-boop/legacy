@@ -74,8 +74,9 @@ class App {
  // E и щелчок: с жителем начинается разговор, остальное выполняется сразу.
  static bool Touch(P p){
   if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
+  if(world.Unheired(p)=="")return world.Use(p);
   if(world.HP>0&&world.BoxAt(p) is Box box&&world.Reach(box)){view.OpenBox(world,box);overlay="bag";return false;}
-  if(world.HP>0&&world.Bench&&p.Dist(world.Player)==1&&world.BuiltAt(p) is {Id:"bench"} work&&work.Life==world.Id){view.OpenCraft(world,'V');overlay="craft";return false;}
+  if(world.HP>0&&world.Bench&&p.Dist(world.Player)==1&&world.BuiltAt(p) is {Id:"bench"} work&&work.Holder==world.Id){view.OpenCraft(world,'V');overlay="craft";return false;}
   return world.Use(p);
  }
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";Follow();}
@@ -227,6 +228,13 @@ class App {
    world.Name(camp.At);world.Name(camp.At);view.OpenActions(camp.At,640,300,world);Shot("CampMenu");view.Focus=null;overlay="bag";view.OpenBox(world,store);Shot("CampStore");
    overlay="craft";view.OpenCraft(world,'V');view.CraftKey(world,39);Shot("CampCraft");overlay="bag";view.OpenBag();view.BagKey(world,13);view.BagKey(world,40);Shot("CampMend");
    overlay="map";Shot("CampMap");overlay="build";view.OpenBuild(world,camp.At);Shot("CampMark");world.Player=Regions.PassSign+new P(0,1);world.Use(Regions.PassSign);overlay="map";Shot("CampAway");overlay="";
+   world.World.Hero.Give(Items.Ore,1,0,0,"smith");world.Player=new(12,11);world.Ore=2;kit.Items.RemoveAll(s=>s.Id!=Items.Ore);world.Craft("axe");world.Player=new(16,24);world.PutDown(Items.Axe,0,1);
+   world.Next();var former=world.Folks.First(n=>n.Role=="old");world.Player=former.At+Village.Dir.First(d=>world.Passable(former.At+d)&&world.At(former.At+d)==null);overlay="talk";view.OpenTalk(world,former);view.TalkKey(world,40);view.TalkKey(world,40);Shot("HeirTalk");
+   view.TalkKey(world,13);Shot("HeirGiven");kit=world.World.Hero;world.Player=new(16,24);world.PickUp(new(16,24),Items.Axe,0,1);kit.Reset(kit.Items.First(s=>s.Id==Items.Axe),20);kit.Give(Items.Ore,1);world.Player=new(12,11);world.Mend(Items.Axe,0,20,false);
+   overlay="bag";view.OpenBag();Shot("HeirCard");view.BagKey(world,72);Shot("HeirStory");
+   world.Player=Village.Gate+new P(0,-1);world.HP=0;kit.Died=world.World.Month;world.Next();overlay="map";Shot("HeirMap");world.Player=Village.Gate+new P(0,-1);world.Use(Village.Gate);world.Player=new(26,12);world.HP=10;
+   overlay="";view.OpenActions(camp.At,640,300,world);Shot("HeirMenu");view.Focus=null;overlay="build";view.OpenBuild(world,camp.At);Shot("HeirBuild");overlay="bag";view.OpenBox(world,world.BoxAt(camp.At)!);Shot("HeirStore");
+   overlay="";world.TakeOver(camp.At);view.OpenActions(camp.At,640,300,world);Shot("HeirOwn");view.Focus=null;overlay="";
    overlay="";return;
   }
   try{

@@ -60,7 +60,8 @@ public sealed partial class Village {
     if(Claim(a)==null)Bargain(a,list);break;
    case "old":
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
-    list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));break;
+    list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));
+    if(Bequest(a) is Reply camp)list.Add(camp);break;
    default:
     list.Add(new("heal",(World.Hero.Wound?"Закрыть рану, +":"Перевязать раны, +")+Math.Min(4,10-HP)+" здоровья",true,Healthy?"Ран нет.":""));
     if(a.Shop!=null)list.Add(new("shop","Торговать"));
@@ -78,6 +79,7 @@ public sealed partial class Village {
   if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true,worn.Owner);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
   string line;
   if(id=="back")line=Restore(a);
+  else if(id=="camp")line=HandOver(a);
   else if(id=="take")line=TakeOrder(a);
   else if(id=="deliver")line=Deliver(a);
   else if(id=="quit")line=Quit(a);

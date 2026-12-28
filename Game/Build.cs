@@ -16,7 +16,7 @@ partial class View {
   switch(k){
    case 27 or 66:return (false,true);
    case 13:return Work(v);
-   case 78:return (v.Name(v.Player+aim),false);
+   case 78:return (v.Unheired(v.Player+aim)==""?v.TakeOver(v.Player+aim):v.Name(v.Player+aim),false);
    case 9:plan=(plan+1)%Plans.All.Length;break;
    case 87 or 38:aim=Village.Dir[0];break;
    case 65 or 37:aim=Village.Dir[1];break;
@@ -43,7 +43,8 @@ partial class View {
   Frame(x,y,40,40,why==""?Green:Red);
   R(left+4,84,392,276,0x111519);R(left,80,392,276,Ink);Frame(left,80,392,276,Gold);
   Text(left+16,90,site!=null?"Разборка":"Строительство",18,Gold);
-  if(site!=null){Text(left+16,129,Village.Label(site),16,Paper);if(site.Life==v.Id){Text(left+16,160,"N",16,Gold);Text(left+40,160,"Метка на карте: "+(Village.NextMark(site) is string next?"«"+next+"»":"убрать"),16,Muted);}}
+  if(site!=null){Text(left+16,129,Village.Label(site),16,Paper);if(site.Holder!=v.Id&&v.Ownerless(site)){Text(left+16,160,"N",16,Gold);Text(left+40,160,v.Unheired(cell) is var bar&&bar!=""?bar:"Унаследовать лагерь   ·   1 ход",16,bar==""?Green:Muted);}
+   if(site.Holder==v.Id){Text(left+16,160,"N",16,Gold);Text(left+40,160,"Метка на карте: "+(Village.NextMark(site) is string next?"«"+next+"»":"убрать"),16,Muted);}}
   else for(int i=0;i<Plans.All.Length;i++){
    int row=122+i*PlanLine;
    if(i==plan){R(left+8,row,376,PlanLine-4,Edge);R(left+8,row,3,PlanLine-4,Gold);}
@@ -54,10 +55,11 @@ partial class View {
   Fact("Место",v.Describe(cell).Split(" · ")[0]);
   Fact("При себе","доски "+v.World.Hero.Count(Items.Board));
   Fact("Вернётся","доски "+chosen.Back+(site==null?" при разборке":""));
+  if(site!=null&&site.Life!=v.Id)Fact("Строил",v.Who(site.Life));
   R(left+16,line+6,360,1,Edge);
   if(why=="")Text(left+16,line+16,(site!=null?"Разобрать":"Построить")+"   ·   1 ход",18,Green);else Wrap(left+16,line+16,why,360,16,Red);
   R(0,704,960,96,Ink);
   Text(23,717,chosen.Name+"   ·   "+chosen.Text,18,Paper,918);
-  Text(23,757,"Стрелки   Место      "+(site==null?"Tab   Что строить      ":"N   Метка      ")+"Enter или щелчок   "+(site!=null?"Разобрать":"Построить")+"      Esc   Отмена",16,Green,920);
+  Text(23,757,"Стрелки   Место      "+(site==null?"Tab   Что строить      ":site.Holder==v.Id?"N   Метка      ":v.Unheired(cell)==""?"N   Унаследовать      ":"")+"Enter или щелчок   "+(site!=null?"Разобрать":"Построить")+"      Esc   Отмена",16,Green,920);
  }
 }

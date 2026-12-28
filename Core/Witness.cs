@@ -51,7 +51,7 @@ public sealed partial class Village {
    }
  }
  // Вещи хозяина, которые сейчас при герое. Копии: изъятие из сумки не меняет этот список.
- public List<Stack> Borrowed(Being a)=>[..World.Hero.Items.Where(s=>s.Owner==a.Role).Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality,Wear=s.Wear,Owner=s.Owner})];
+ public List<Stack> Borrowed(Being a)=>[..World.Hero.Items.Where(s=>s.Owner==a.Role).Select(s=>s.Part(s.Count))];
  // Чего хозяин ждёт, а при герое уже нет: потрачено, продано или брошено.
  public List<Stack> Lost(Being a)=>[..(Claim(a)?.Goods??[]).Select(g=>new Stack{Id=g.Id,Quality=g.Quality,Count=g.Count-Held(World.Hero,a.Role,g.Id,g.Quality)}).Where(g=>g.Count>0)];
  // Возмещение за штуку: наибольшая цена этой вещи в лавках, поэтому кража с оплатой не выгоднее покупки.
@@ -72,7 +72,7 @@ public sealed partial class Village {
  }
  string Restore(Being a){
   var own=Borrowed(a);bool known=Claim(a)!=null;var chest=Boxes![Property.Boxes.First(b=>b.Owner==a.Role).Id];
-  foreach(var s in own){World.Hero.Lose(s.Id,s.Count,s.Quality,s.Wear,s.Owner);Put(chest,s,s.Count,s.Owner);Settle(a.Role,s.Id,s.Quality,s.Count);}
+  foreach(var s in own){World.Hero.Lose(s.Id,s.Count,s.Quality,s.Wear,s.Owner,s.Past);Put(chest,s,s.Count,s.Owner);Settle(a.Role,s.Id,s.Quality,s.Count);}
   Add($"{a.Name}: возвращено — {Listed(own)}. {Burden}");
   return !known?"«Моя вещь. Кто её унёс, не знаю, но хорошо, что вернулась».":Claim(a)==null?"«Всё на месте. Больше так не делай».":"«Это беру. "+Demand(a)+"».";
  }
@@ -85,14 +85,14 @@ public sealed partial class Village {
   return Claim(a)==null?"«Плата принята. Мы в расчёте».":"«Плата принята. "+Demand(a)+"».";
  }
  static void Put(List<Stack> list,Stack s,int count,string? owner){
-  if(list.FirstOrDefault(x=>x.Same(s.Id,s.Quality,s.Wear,owner)) is Stack pile)pile.Count+=count;
-  else list.Add(new(){Id=s.Id,Count=count,Quality=s.Quality,Wear=s.Wear,Owner=owner});
+  if(list.FirstOrDefault(x=>x.Same(s.Id,s.Quality,s.Wear,owner,s.Past)) is Stack pile)pile.Count+=count;
+  else list.Add(new(){Id=s.Id,Count=count,Quality=s.Quality,Wear=s.Wear,Owner=owner,Tale=s.Tale});
  }
  void Release(string owner,Stack paid){
   int left=paid.Count;bool Fits(Stack s)=>s.Owner==owner&&s.Id==paid.Id&&s.Quality==paid.Quality;
   foreach(var ground in Away.Values.Select(l=>l.Ground).Prepend(Ground))foreach(var s in ground.Where(Fits).ToList()){
    int part=Math.Min(left,s.Count);if(part==0)return;
-   left-=part;s.Count-=part;if(s.Count==0)ground.Remove(s);Drop(ground,s.At,s.Id,part,s.Quality,s.Wear);
+   left-=part;s.Count-=part;if(s.Count==0)ground.Remove(s);Drop(ground,s.At,s.Id,part,s.Quality,s.Wear,tale:s.Tale);
   }
   foreach(var b in Property.Boxes.Where(b=>b.Owner==""))foreach(var s in Boxes![b.Id].Where(Fits).ToList()){
    int part=Math.Min(left,s.Count);if(part==0)return;

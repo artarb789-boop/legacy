@@ -12,13 +12,19 @@ public class Stack {
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Wear {get;set;}
  // Хозяин чужой вещи — роль жителя. null — вещь ничья или своя. Кто её несёт и где она лежит, на это не влияет.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Owner {get;set;}
+ // Кто сделал вещь и что с ней было. null — происхождение неизвестно, в JSON не пишется.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Tale? Tale {get;set;}
  [JsonIgnore] public int Full=>Items.Full(Id,Quality);
  [JsonIgnore] public int Left=>Math.Max(0,Full-Wear);
  [JsonIgnore] public bool Broken=>Full>0&&Left==0;
  [JsonIgnore] public ItemInfo Info=>Items.Info(Id);
  [JsonIgnore] public string Title=>Items.Title(Id,Quality,Wear);
- public bool Same(string id,int quality,int wear=0,string? owner=null)=>Id==id&&Quality==quality&&Wear==wear&&Owner==owner;
- public bool Same(Stack s)=>Same(s.Id,s.Quality,s.Wear,s.Owner);
+ // tale=null — подходит вещь с любой историей. Складываются только вещи с одинаковой.
+ public bool Same(string id,int quality,int wear=0,string? owner=null,Tale? tale=null)=>Id==id&&Quality==quality&&Wear==wear&&Owner==owner&&(tale==null||(tale==global::Legacy.Tale.None?Tale==null:tale.Is(Tale)));
+ public bool Same(Stack s)=>Same(s.Id,s.Quality,s.Wear,s.Owner,s.Past);
+ // История для точного поиска этой же вещи.
+ [JsonIgnore] public Tale Past=>Tale??global::Legacy.Tale.None;
+ public Stack Part(int count)=>new(){Id=Id,Count=count,Quality=Quality,Wear=Wear,Owner=Owner,Tale=Tale};
 }
 // Стопка на земле. Местность задаёт список, в котором она лежит.
 public sealed class Loot : Stack { public P At {get;set;} }

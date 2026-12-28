@@ -1282,3 +1282,64 @@ v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,2);v.Build("cr
 smith36=v.Folks.First(a=>a.Role=="smith");smith36.Memories.Add(new(){Kind=Village.Taken,Life=v.Id,Turn=v.Turn,Owner="smith",Goods=[new(){Id=Items.Ore,Count=1}]});v.World.Hero.Money=20;v.Player=smith36.At+new P(0,1);v.Say(smith36,"pay");v=Reload(v);
 smith36=v.Folks.First(a=>a.Role=="smith");v.Player=new(16,24);smith36.At=new(16,22);var paid36=v.Inside(Crate36(v)).ToList();
 Check(paid36.Count==2&&paid36.All(s=>s.Count==1)&&v.Sees(smith36.At,v.Player)&&v.Fetch(Crate36(v),paid36.Single(s=>s.Owner==null),1)&&v.Claim(smith36)==null,"one paid unit is free, the other stays stolen");
+// Наследство: право на лагерь переходит без копирования, чужое остаётся чужим.
+Village Heir37(bool dead,string name="Ивар"){
+ var x=Camp36();x.World.Hero.Wood=2;x.World.Hero.Give(Items.Ore,1,0,0,"smith");x.Stow(Crate36(x),Own36(x,Items.Wood),2);x.Stow(Crate36(x),Own36(x,Items.Ore),1);x.Name(Crate36(x).At);
+ if(dead){x.HP=1;var beast=new Being{Name="Волк",Role="wolf",Hp=99,At=x.Player+Village.Dir.First(q=>x.Passable(x.Player+q)&&x.At(x.Player+q)==null)};beast.Home=beast.At;x.Folks.Add(beast);while(x.HP>0)x.Wait();x.Folks.Remove(beast);}
+ x.Next();x.World.Hero.Name=name;return x;
+}
+void Visit37(Village x){x.Player=Village.Gate+new P(0,-1);x.Use(Village.Gate);x.HP=10;x.Player=camp35;}
+// Добровольный уход: прежний герой жив, без разговора права нет.
+v=Heir37(false);Check(v.Traces.Count==0&&v.Camps.Count==0,"living owner's camp is not offered from afar");
+Visit37(v);P crate37=v.Built!.First(s=>s.Id=="crate").At;string sites37=System.Text.Json.JsonSerializer.Serialize(v.Built!.Select(s=>s.Items));
+Check(v.Traces.Count==1&&Free(v,()=>v.TakeOver(crate37))&&Free(v,()=>v.Raze(crate37))&&!v.Name(crate37),"camp of a living owner is not free to take");
+v=Reload(v);var old37=v.Folks.First(n=>n.Role=="old");v.Player=Village.Dir.Select(q=>old37.At+q).First(q=>v.Passable(q)&&v.At(q)==null);int turn37=v.Turn;
+Check(v.Replies(old37).Single(r=>r.Id=="camp") is {Ready:true,Deed:true}&&v.Turn==turn37&&v.Say(old37,"camp").spent&&v.Turn==turn37+1,"former hero hands the camp over after reload");
+Check(v.Built!.Count==2&&v.Built.All(s=>s.Holder==1&&s.Life==0)&&System.Text.Json.JsonSerializer.Serialize(v.Built.Select(s=>s.Items))==sites37&&v.Camps.Single().Site.Mark=="Лагерь","rights change, things are not copied");
+Check(v.Replies(old37).Single(r=>r.Id=="camp") is {Ready:false}&&!v.Say(old37,"camp").spent&&v.Built.All(s=>s.Past!.Count==1),"second request changes nothing");
+v.Player=camp35;Check(v.Bench&&v.Inside(Crate36(v)).Single(s=>s.Id==Items.Ore).Owner=="smith"&&v.Supply(Crate36(v),Items.Wood)==2&&v.Fetch(Crate36(v),v.Inside(Crate36(v)).First(s=>s.Id==Items.Wood),1),"heir uses the camp, stolen ore stays stolen");
+Check(Json(Reload(v))==Json(v)&&v.Describe(crate37).EndsWith("теперь твоё"),"handed camp survives reload");
+// Гибель: лагерь ничей, право берут у метки и только раз. Тёзка различается номером жизни.
+v=Heir37(true);Check(v.World.Hero.Name==v.World.Lives[0].Name&&v.Traces.Single().Site.Mark=="Лагерь"&&v.Camps.Count==0,"ownerless camp can be found from town");
+Visit37(v);v=Reload(v);P bench37=v.Built!.First(s=>s.Id=="bench").At;
+Check(Free(v,()=>v.TakeOver(bench37))&&v.Unheired(bench37).Contains("Лагерь")&&v.Barred(Crate36(v)).Contains("унаследуй")&&!v.Bench,"right is taken only at the mark");
+turn37=v.Turn;Check(v.Verb(crate37)=="Унаследовать лагерь"&&v.Use(crate37)&&v.Turn==turn37+1&&v.Built!.All(s=>s.Holder==1)&&Free(v,()=>v.TakeOver(crate37)),"ownerless camp is inherited once");
+Check(v.History(v.BuiltAt(crate37)!).Single().Contains("Ивар, жизнь 1 → Ивар, жизнь 2")&&v.Barred(Crate36(v))==""&&v.Inside(Crate36(v)).Any(s=>s.Owner=="smith"),"namesakes differ, third party goods stay foreign");
+// Вторая смена: право идёт по цепочке, первый владелец его уже не раздаёт.
+v.HP=10;v.Next();v.World.Hero.Name="Ивар";Visit37(v);old37=v.Folks.First(n=>n.Role=="old"&&n.Old==1);v.Player=Village.Dir.Select(q=>old37.At+q).First(q=>v.Passable(q)&&v.At(q)==null);
+Check(v.Say(old37,"camp").spent&&v.Built!.All(s=>s.Holder==2&&s.Past!.Count==2)&&v.History(v.BuiltAt(crate37)!)[1].Contains("жизнь 2 → Ивар, жизнь 3"),"three namesakes keep the chain");
+// Прежний герой умер до разговора: просьба не проходит, право ждёт у метки.
+v=Heir37(false);Visit37(v);old37=v.Folks.First(n=>n.Role=="old");v.Player=Village.Dir.Select(q=>old37.At+q).First(q=>v.Passable(q)&&v.At(q)==null);v.World.Lives[0].Died=v.World.Month;
+Check(Free(v,()=>v.Say(old37,"camp").spent)&&v.Built!.All(s=>s.Holder==0),"dead owner gives nothing in talk");
+v.Player=camp35;v.Wait();Check(old37.Hp==0&&v.TakeOver(crate37)&&v.Bench,"camp of the dead is inherited at the mark");
+// Своя метка на карте важнее полученной.
+v=Heir37(true);Visit37(v);(v.Built??=[]).Add(new(){At=new(27,30),Id="crate",Life=1,Mark="Склад"});v.TakeOver(crate37);Check(v.Camps.Single().Site.Mark=="Склад","one own mark after inheritance");
+// Лагерь без метки берут у любой постройки.
+v=Heir37(true);Visit37(v);foreach(var s in v.Built!)s.Mark=null;Check(v.TakeOver(bench37),"unmarked camp is inherited at any building");
+// Умерший без лагеря ничего не предлагает.
+v=Village.New();v.Next();old37=v.Folks.First(n=>n.Role=="old");v.Player=old37.At+Village.Dir.First(q=>v.Passable(old37.At+q)&&v.At(old37.At+q)==null);Check(v.Replies(old37).All(r=>r.Id!="camp"),"no camp, no question");
+// История вещи: мастер, починка, передача, продажа. Одна запись на вещь.
+v=Village.New();v.World.Hero.Axe=true;Check(v.World.Hero.Items.Single().Tale==null&&v.History(v.World.Hero.Items.Single()).Count==0&&v.Maker(v.World.Hero.Items.Single())=="Мастер неизвестен"&&!Json(v).Contains("Tale"),"old things get no invented origin");
+v.World.Hero.Items.Clear();v.Player=new(12,11);v.Ore=1;v.Craft("axe");var axe37=v.World.Hero.Items.Single();Check(axe37.Tale!=null&&v.Maker(axe37)=="Мастер: Ивар, жизнь 1","crafted axe remembers its maker");
+v.World.Hero.Reset(axe37,20);v.Ore=1;Check(v.Mend(Items.Axe,0,20,false)&&v.History(v.World.Hero.Items.Single()).Count==2,"repair is written down");
+v.World.Hero.Items.Add(new(){Id=Items.Axe,Count=1});Check(v.World.Hero.Items.Count==2&&v.World.Hero.Count(Items.Axe,0)==2,"things with different past do not merge");
+v.World.Hero.Lose(Items.Axe,1,0,0,null,Tale.None);v.Player=new(16,24);v.PutDown(Items.Axe,0,1);Check(v.Ground.Single().Tale!=null&&v.PickUp(v.Player,Items.Axe,0,1)&&v.History(v.World.Hero.Items.Single()).Count==2,"own thing picked up again is not an event");
+v.PutDown(Items.Axe,0,1);v.Next();v.World.Hero.Name="Ивар";v.Player=new(16,24);v=Reload(v);v.PickUp(v.Player,Items.Axe,0,1);axe37=v.World.Hero.Items.Single();
+Check(v.History(axe37)[^1].EndsWith("Ивар, жизнь 1 → Ивар, жизнь 2.")&&v.Maker(axe37)=="Мастер: Ивар, жизнь 1","next life sees who made and owned it");
+var saw37=Zhdan(v);v.Player=saw37.At+new P(0,1);v.Deal(saw37,false,Items.Axe,0,1);var goods37=saw37.Shop!.Goods.Single(s=>s.Id==Items.Axe);v.World.Hero.Money=20;
+Check(v.Maker(goods37).Contains("Ивар")&&v.Near(saw37)&&v.Deal(saw37,true,Items.Axe,0,1)&&v.History(v.World.Hero.Items.Single()).Count==5&&Total(v,Items.Axe)==1,"sale and purchase keep one story");
+for(int i=0;i<40;i++){v.World.Hero.Reset(v.World.Hero.Items.Single(s=>s.Id==Items.Axe),20);v.Ore=1;v.Player=new(12,11);v.Mend(Items.Axe,0,20,i%2==0&&v.Folks.First(n=>n.Role=="smith").At.Dist(v.Player)<=1);}
+var past37=v.World.Hero.Items.Single(s=>s.Id==Items.Axe).Tale!.Past!;Check(past37.Count<=10&&past37.Any(e=>e.Kind=="passed")&&Json(Reload(v))==Json(v),"story stays short and keeps the owners");
+// Мастер куёт топор: его имя в истории.
+v=Village.New();var smith37=v.Folks.First(a=>a.Role=="smith");smith37.Shop!.Change(Items.Ore,0,1);v.Player=new(2,30);for(int i=0;i<200&&smith37.Shop.Count(Items.Axe,0)<2;i++)v.Wait();
+Check(v.Maker(smith37.Shop.Goods.Single(s=>s.Tale!=null))=="Мастер: Бран"&&smith37.Shop.Count(Items.Axe,0)==2,"smith signs his work, first stock stays unsigned");
+// Повтор команды с устаревшим выбором: вещь уже не та, расходов быть не должно.
+Village Twin54(){var x=Village.New();x.Player=new(12,11);x.Ore=1;x.Craft("axe");x.World.Hero.Reset(x.World.Hero.Items.Single(),20);x.World.Hero.Give(Items.Axe,1,0,20);return x;}
+v=Twin54();v.Ore=2;Check(v.Mend(Items.Axe,0,20,false,null,Tale.None)&&v.Ore==1&&Free(v,()=>v.Mend(Items.Axe,0,20,false,null,Tale.None))&&v.World.Hero.Items.Where(s=>s.Id==Items.Axe).Select(s=>s.Wear).Order().SequenceEqual([0,20]),"stale repair of an unsigned thing costs nothing");
+v=Twin54();v.Ore=2;var tale54=v.World.Hero.Items.First(s=>s.Tale!=null).Past;Check(v.Mend(Items.Axe,0,20,false,null,tale54)&&Free(v,()=>v.Mend(Items.Axe,0,20,false,null,tale54))&&v.Ore==1,"stale repair with a known story costs nothing");
+v=Twin54();v.World.Hero.Money=20;var bran54=v.Folks.First(a=>a.Role=="smith");bran54.At=new(13,11);tale54=v.World.Hero.Items.First(s=>s.Tale!=null).Past;
+Check(v.Mend(Items.Axe,0,20,true,null,tale54)&&v.World.Hero.Money<20,"paid repair of the chosen thing");bran54.At=new(13,11);
+Check(v.Near(bran54)&&Free(v,()=>v.Mend(Items.Axe,0,20,true,null,tale54)),"stale paid repair takes no coins");
+Check(v.Mend(Items.Axe,0,20,true)&&v.World.Hero.Items.Single(s=>s.Id==Items.Axe&&s.Tale==null).Wear==0,"repair without a named story still finds the thing");
+v=Twin54();Check(Free(v,()=>v.PutDown(Items.Axe,0,1,20,null,new Tale{Maker=7})),"stale thing cannot be put down");
+v=Twin54();saw37=Zhdan(v);v.Player=saw37.At+new P(0,1);Check(Free(v,()=>v.Deal(saw37,false,Items.Axe,0,1,20,null,new Tale{Maker=7})),"stale thing cannot be sold");
