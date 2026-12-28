@@ -18,7 +18,7 @@ partial class View {
  static string Claim(Stack s)=>s.Owner==null?"":$" Чужое, хозяин {Property.Name(s.Owner)}: он не купит и не починит.";
  static List<Entry> Inside(Village v,Box b)=>[..v.Inside(b).Select(s=>{
   int n=s.Count,fit=Math.Min(n,v.World.Hero.Fits(s.Id));
-  string why=!v.Reach(b)?"Встань вплотную к сундуку.":fit==0?"Нет места. Сначала что-нибудь положи.":"",take=s.Owner!=null?"Украсть":"Взять",cost=s.Owner!=null?"1 ход, "+v.Watch:"1 ход";
+  string why=v.Barred(b) is var shut&&shut!=""?shut:fit==0?"Нет места. Сначала что-нибудь положи.":"",take=s.Owner!=null?"Украсть":"Взять",cost=s.Owner!=null?"1 ход, "+v.Watch:"1 ход";
   Row all=new(fit==0||fit==n?take+(n>1?" все "+n:""):$"{take} {fit} из {n}",cost,why,x=>x.Fetch(b,s,n));
   return new Entry(s.Title,"×"+n+(s.Owner!=null?" чужое":""),Items.About(s.Id,s.Quality,s.Wear)+Weight(s.Info)+Claim(s),n>1&&fit!=1?[all,new(take+" одну единицу",cost,why,x=>x.Fetch(b,s,1))]:[all],s.Owner!=null);
  })];
@@ -41,7 +41,7 @@ partial class View {
    string slot=s.Info.Slot,bound=v.Bound(id,q,n,w,o);bool held=slot!=""&&id==hero.Slot(slot)&&(slot!=Items.InHand||hero.Working(id)==s);
    if(bound!="")rows=[..rows.Select((r,i)=>i==0?r with{Reason=bound}:r)];
    if(id==Items.Bandage)rows=[new("Перевязать",$"1 ход, +{Math.Min(hero.Care,10-v.HP)} здоровья"+(hero.Wound?", рана закроется":""),v.Unhealed,x=>x.Treat()),..rows];
-   if(w>0&&s.Full>0)rows=[new("Починить у горна",v.Quote(s,false),v.Unfixed(s,false),x=>x.Mend(id,q,w,false,o)),new("Починить у Брана",v.Quote(s,true),v.Unfixed(s,true),x=>x.Mend(id,q,w,true,o)),..rows];
+   if(w>0&&s.Full>0)rows=[new(s.Info.Mend==Items.Wood?"Починить у горна или верстака":"Починить у горна",v.Quote(s,false),v.Unfixed(s,false),x=>x.Mend(id,q,w,false,o)),new("Починить у Брана",v.Quote(s,true),v.Unfixed(s,true),x=>x.Mend(id,q,w,true,o)),..rows];
    if(slot==Items.InHand&&!held&&id==hero.Hand)rows=[new("Взять в руку","",s.Broken?"Вещь сломана.":"В руке такая же, она лучше или старее.",null),..rows];
    else if(slot==Items.InHand)rows=[held?new("Убрать из руки",Gain(v,slot,null),"",x=>x.Wield(null)):new("Взять в руку",Gain(v,slot,id),s.Broken?"Вещь сломана.":"",x=>x.Wield(id)),..rows];
    else if(slot!=""&&!held)rows=[new("Надеть",Gain(v,slot,id),"",x=>x.Wear(id)),..rows];
@@ -120,7 +120,7 @@ partial class View {
   Text(284,160,$"Груз {Items.Places(hero.Used)} / {v.Room}",18,hero.Used>=v.Room*2?Red:Paper);Text(420,160,"Монеты "+hero.Money,18,Gold);
   string On(string slot)=>hero.Slot(slot) is string id?Items.Info(id).Name.Split(' ')[^1].ToLower():"пусто";
   Text(560,162,$"Рука: {(hero.Hand!=null?On(Items.InHand):v.Weapon.ToLower())}    Корпус: {On(Items.OnBody)}    Спина: {On(Items.OnBack)}",16,Paper,440);
-  Text(284,194,"ПРИ СЕБЕ",14,Gold);Text(652,194,chest==null?"НА ЗЕМЛЕ РЯДОМ":chest.Owner!=""?"ЧУЖОЕ ИМУЩЕСТВО":"ЛЕЖИТ В ЯЩИКЕ",14,chest?.Owner is null or ""?Gold:Red);R(640,196,1,238,Edge);
+  Text(284,194,"ПРИ СЕБЕ",14,Gold);Text(652,194,chest==null?"НА ЗЕМЛЕ РЯДОМ":chest.Owner!=""?"ЧУЖОЕ ИМУЩЕСТВО":chest.Site is Site own&&own.Life!=v.Id?"СКЛАД ПРЕЖНЕГО ГЕРОЯ":"ЛЕЖИТ В ЯЩИКЕ",14,chest?.Owner is null or ""?Gold:Red);R(640,196,1,238,Edge);
   for(int side=0;side<2;side++){
    var list=Side(v,side);int left=side==0?284:652,from=Scroll(side);
    for(int i=from;i<Math.Min(list.Count,from+BagSize);i++){

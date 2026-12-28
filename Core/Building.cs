@@ -8,8 +8,8 @@ public sealed record Plan(string Id,string Name,char Tile,int Boards,string Text
 public static class Plans {
  // ID попадают в сохранения. Цены — баланс для плейтеста.
  public static readonly Plan[] All=[
-  new("crate","Ящик",'K',2,"Крепкий ящик для лагеря."),
-  new("bench","Походный верстак",'V',4,"Рабочее место вдали от города.")];
+  new("crate","Ящик",'K',2,"Хранит вещи лагеря. Открыть его можно, только стоя рядом."),
+  new("bench","Походный верстак",'V',4,"Дубинка без топора и починка дерева. Материал можно брать из ящика рядом.")];
  public static Plan Get(string id)=>All.First(p=>p.Id==id);
 }
 // Постройка героя. Life — номер жизни строителя. Покрытие под ней хранится отдельно и не меняется.
@@ -17,11 +17,17 @@ public sealed class Site {
  public P At {get;set;}
  public string Id {get;set;}="";
  public int Life {get;set;}
+ // Содержимое ящика. null — пусто.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Stack>? Items {get;set;}
+ // Название лагеря на карте. null — метки нет.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Mark {get;set;}
  [JsonIgnore] public Plan Plan=>Plans.Get(Id);
 }
 public sealed partial class Village {
  // Постройки этой местности, остальные лежат в Away. null — ещё ничего не построено.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Site>? Built {get;set;}
+ // Постройки всех местностей.
+ IEnumerable<Site> Sites=>(Built??[]).Concat(Away.Values.SelectMany(a=>a.Built??[]));
  public Site? BuiltAt(P p)=>Built?.FirstOrDefault(s=>s.At==p);
  // Где жители останавливаются по распорядку из Advance. Их места, вход и появление героя не застраивают.
  public static readonly P[] Stands=[Spawn,new(13,12),new(22,18),new(16,14),new(21,17),new(12,17),new(11,22),new(18,19),new(8,42),new(14,12),new(23,19),new(18,16),..Trades.All.Select(t=>t.Place)];
@@ -56,6 +62,19 @@ public sealed partial class Village {
   }
   return "";
  }
+ public static string Label(Site s)=>s.Plan.Name+(s.Mark==null?"":$" «{s.Mark}»");
+ // Свой верстак рядом: заменяет топор в работе с деревом.
+ [JsonIgnore] public bool Bench=>Dir.Any(d=>BuiltAt(Player+d) is {Id:"bench"} s&&s.Life==Id);
+ // Метка лагеря: одна на карту за жизнь. Повторный выбор меняет название, после последнего метка снимается. Хода не стоит.
+ public static readonly string[] Marks=["Лагерь","Привал","Мастерская","Склад","Причал"];
+ public static string? NextMark(Site s)=>s.Mark==null?Marks[0]:Marks.ElementAtOrDefault(Array.IndexOf(Marks,s.Mark)+1);
+ public bool Name(P p){
+  if(HP<=0||BuiltAt(p) is not Site s||s.Life!=Id||p.Dist(Player)!=1)return false;
+  var next=NextMark(s);foreach(var x in Built!.Where(x=>x.Life==Id))x.Mark=null;
+  s.Mark=next;return true;
+ }
+ // Метки этой жизни на всех картах.
+ [JsonIgnore] public List<(string Map,Site Site)> Camps=>[..(Built??[]).Select(s=>(Map,s)).Concat(Away.SelectMany(a=>(a.Value.Built??[]).Select(s=>(a.Key,s)))).Where(c=>c.s.Life==Id&&c.s.Mark!=null)];
  // Почему здесь не построить. Пустая строка — место годится.
  public string Unsuited(P p){
   if(p.Dist(Player)!=1)return "Выбери соседнюю клетку по прямой.";
@@ -81,7 +100,7 @@ public sealed partial class Village {
   Add($"Построено: {plan.Name.ToLower()}. Доски: -{plan.Boards}. {Burden}");Practice(Skills.Carpentry);Advance();return true;
  }
  // Почему не разобрать. Пустая строка — можно.
- public string Unrazable(P p)=>HP<=0?"Герой погиб.":BuiltAt(p) is not Site s?"Здесь нет постройки.":p.Dist(Player)!=1?"Встань рядом по прямой.":s.Life!=Id?"Это построено в прежней жизни.":"";
+ public string Unrazable(P p)=>HP<=0?"Герой погиб.":BuiltAt(p) is not Site s?"Здесь нет постройки.":p.Dist(Player)!=1?"Встань рядом по прямой.":s.Life!=Id?"Это построено в прежней жизни.":s.Items is {Count:>0}?"Сначала освободи ящик.":"";
  // Доски, которым нет места в сумке, остаются на земле.
  public bool Raze(P p){
   if(Unrazable(p) is var why&&why!=""){Add(why);return false;}

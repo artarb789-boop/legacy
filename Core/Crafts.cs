@@ -6,10 +6,10 @@ public sealed record Recipe(string Id,string Item,string Skill,string Input,int 
  public bool Master(Life who)=>who.Level(Skill)>=Skilled;
  public int Amount(Life who)=>Master(who)?Best:Count;
  public int Quality(Life who)=>Master(who)?Fine:0;
- // Груз после работы в половинах места: материал уходит раньше, чем появляется изделие.
- public int After(Life who){
+ // Груз после работы в половинах места: материал уходит раньше, чем появляется изделие. stored — сколько материала взято из ящика.
+ public int After(Life who,int stored=0){
   var item=Items.Info(Item);
-  return who.Used-Cost*Items.Info(Input).Weight+(Amount(who)-(item.Tool&&who.Count(Item)==0?1:0))*item.Weight;
+  return who.Used-(Cost-stored)*Items.Info(Input).Weight+(Amount(who)-(item.Tool&&who.Count(Item)==0?1:0))*item.Weight;
  }
 }
 public static class Crafts {

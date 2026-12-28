@@ -75,6 +75,7 @@ class App {
  static bool Touch(P p){
   if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
   if(world.HP>0&&world.BoxAt(p) is Box box&&world.Reach(box)){view.OpenBox(world,box);overlay="bag";return false;}
+  if(world.HP>0&&world.Bench&&p.Dist(world.Player)==1&&world.BuiltAt(p) is {Id:"bench"} work&&work.Life==world.Id){view.OpenCraft(world,'V');overlay="craft";return false;}
   return world.Use(p);
  }
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";Follow();}
@@ -222,6 +223,10 @@ class App {
    world=Village.New();kit=world.World.Hero;kit.Give(Items.Board,6);world.Player=new(16,24);overlay="craft";view.OpenCraft(world);Shot("BuildCraft");overlay="build";view.OpenBuild(world);Shot("BuildPlace");
    view.BuildKey(world,38);Shot("BuildRoad");view.OpenBuild(world);world.Build("crate",new(17,24));overlay="";view.OpenActions(new(17,24),640,400,world);Shot("BuildMenu");view.Focus=null;overlay="build";view.OpenBuild(world,new(17,24));Shot("BuildRaze");
    overlay="";world.Player=Village.Gate+new P(0,-1);world.Use(Village.Gate);kit.Give(Items.Board,6);world.Player=new(26,12);foreach(var id in new[]{"crate","bench"})world.Build(id,Village.Dir.Select(d=>world.Player+d).First(q=>world.Unsuited(q)==""));Shot("BuildCamp");overlay="map";Shot("BuildMap");overlay="";
+   var camp=world.Built!.First(b=>b.Id=="crate");var store=world.BoxAt(camp.At)!;kit.Items.Clear();kit.Wood=3;kit.Give(Items.Club,1,0,20);kit.Give(Items.Cloth,1);world.Stow(store,kit.Items.First(s=>s.Id==Items.Wood),2);world.Stow(store,kit.Items.First(s=>s.Id==Items.Cloth),1);
+   world.Name(camp.At);world.Name(camp.At);view.OpenActions(camp.At,640,300,world);Shot("CampMenu");view.Focus=null;overlay="bag";view.OpenBox(world,store);Shot("CampStore");
+   overlay="craft";view.OpenCraft(world,'V');view.CraftKey(world,39);Shot("CampCraft");overlay="bag";view.OpenBag();view.BagKey(world,13);view.BagKey(world,40);Shot("CampMend");
+   overlay="map";Shot("CampMap");overlay="build";view.OpenBuild(world,camp.At);Shot("CampMark");world.Player=Regions.PassSign+new P(0,1);world.Use(Regions.PassSign);overlay="map";Shot("CampAway");overlay="";
    overlay="";return;
   }
   try{

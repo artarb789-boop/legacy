@@ -98,6 +98,10 @@ public sealed partial class Village {
    int part=Math.Min(left,s.Count);if(part==0)return;
    left-=part;s.Count-=part;if(s.Count==0)Boxes[b.Id].Remove(s);Put(Boxes[b.Id],s,part,null);
   }
+  foreach(var b in Sites.Where(b=>b.Items!=null))foreach(var s in b.Items!.Where(Fits).ToList()){
+   int part=Math.Min(left,s.Count);if(part==0)return;
+   left-=part;s.Count-=part;if(s.Count==0)b.Items!.Remove(s);Put(b.Items!,s,part,null);
+  }
  }
  string Account(Being a,Memory m){
   bool own=m.Life==Id,mine=m.Owner==a.Role;string name=World.Lives[m.Life].Name,whose=mine?"мои вещи":"вещи "+Property.Of(m.Owner!);

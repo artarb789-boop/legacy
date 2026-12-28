@@ -104,11 +104,19 @@ static class ActionChecks {
   Check(u.CraftClick(v,300,612,false)==(false,false)&&u.Request=="build");u.Request="";
   Check(u.BuildKey(v,38)==(false,false)&&u.BuildKey(v,13)==(false,false)&&u.BuildKey(v,9)==(false,false)&&u.BuildKey(v,49)==(false,false)&&v.Turn==0&&v.Built==null);
   Check(u.BuildKey(v,39)==(false,false)&&u.BuildKey(v,13)==(true,true)&&v.Turn==1&&v.BuiltAt(new(17,24))?.Id=="crate"&&v.World.Hero.Count(Items.Board)==2);
-  u.OpenActions(new(17,24),600,400,v);Check(u.Choose(v)&&v.Built==null&&v.World.Hero.Count(Items.Board)==3&&v.Turn==2);
+  // В меню ящика по порядку: открыть, метка, разобрать, осмотреть.
+  u.OpenActions(new(17,24),600,400,v);u.Cycle();u.Cycle();Check(u.Choose(v)&&v.Built==null&&v.World.Hero.Count(Items.Board)==3&&v.Turn==2);
   u.OpenActions(new(17,24),600,400,v);Check(!u.Choose(v)&&u.Request=="build"&&v.Turn==2);u.Request="";
   u.Draw(v,1,null,"build");int bx=0,by=0;for(int i=0;i<24*16;i++)if(u.Pick(i%24*40+20,84+i/24*40)==new P(17,24))(bx,by)=(i%24*40+20,84+i/24*40);
   Check(u.BuildClick(v,bx+200,by,false)==(false,false)&&u.BuildClick(v,bx,by,true)==(false,true)&&v.Turn==2);
   Check(u.BuildClick(v,bx,by,false)==(true,true)&&v.BuiltAt(new(17,24))!=null&&v.Turn==3);
+  // Склад и верстак: ящик открывается из меню, источник материала выбирают стрелками или щелчком.
+  v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,6);v.Build("crate",new(17,24));v.World.Hero.Wood=2;
+  u.OpenActions(new(17,24),600,400,v);Check(!u.Choose(v)&&u.Request=="bag"&&v.Turn==1);u.Request="";
+  Check(u.BagKey(v,40)==(false,false)&&u.BagKey(v,38)==(false,false)&&u.BagKey(v,13)==(false,false)&&u.BagKey(v,40)==(false,false)&&u.BagKey(v,13)==(true,false)&&v.Inside(v.BoxAt(new(17,24))!).Single() is {Id:Items.Wood,Count:1});
+  u.OpenActions(new(17,24),600,400,v);u.Cycle();int still=v.Turn;Check(u.Choose(v)&&v.Turn==still&&v.Camps.Single().Site.Mark=="Лагерь"&&u.Focus!=null);u.Focus=null;
+  v.World.Hero.Give(Items.Axe,1);u.OpenCraft(v,'V');Check(u.CraftKey(v,13)==(false,false)&&u.CraftKey(v,39)==(false,false)&&v.Turn==still);
+  Check(u.CraftKey(v,13)==(true,false)&&v.World.Hero.Count(Items.Club)==1&&v.World.Hero.Wood==0&&v.BuiltAt(new(17,24))!.Items==null);
   Console.WriteLine("PASS actions");
  }
 }
