@@ -36,7 +36,7 @@ public sealed partial class Village {
   var o=Offer(a)!;var shop=a.Shop!;
   o.Reserve=o.Count*o.Price;shop.Money-=o.Reserve;shop.Order=o;
   Add($"Заказ принят. {a.Name} ждёт: {Lot(o.Id,o.Count)}, обычное качество, по {o.Price}. Отложено монет: {o.Reserve}.");
-  return $"«По рукам: {Lot(o.Id,o.Count)}, по {o.Price} за штуку. {o.Reserve} монет отложу, сдавать можно частями».";
+  return $"«По рукам: {Lot(o.Id,o.Count)}, по {o.Price} за штуку. Отложу монет: {o.Reserve}. Сдавать можно частями».";
  }
  // Оплата только за сданное. Вещь уходит из сумки сразу в запас мастерской, поэтому второй раз её не продать.
  string Deliver(Being a){
