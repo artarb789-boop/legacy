@@ -89,6 +89,7 @@ class App {
   if(overlay=="trade"&&world.HP>0){Bag(view.TradeKey(world,k));return;}
   if(overlay=="talk"&&world.HP>0){Bag(view.TalkKey(world,k));return;}
   if(overlay=="build"&&world.HP>0){Bag(view.BuildKey(world,k));return;}
+  if(overlay=="journal"&&world.HP>0){Bag(view.JournalKey(world,k));return;}
   if(overlay=="craft"&&world.HP>0){Bag(view.CraftKey(world,k));return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
@@ -112,6 +113,7 @@ class App {
    case 77:overlay="map";break;
    case 73:overlay="bag";view.OpenBag();break;
    case 67:overlay="craft";view.OpenCraft(world);break;
+   case 74:overlay="journal";view.OpenJournal(world);break;
    case 75:overlay="skills";break;
    case 76:overlay="life";break;
   }
@@ -137,6 +139,7 @@ class App {
       return 0;
      }
      if(overlay=="build"&&world.HP>0){hover=null;if(m==512)view.BuildPoint(world,mx,my);else Bag(view.BuildClick(world,mx,my,m==516));return 0;}
+     if(overlay=="journal"&&world.HP>0){hover=null;if(m!=512)Bag(view.JournalClick(world,mx,my,m==516));return 0;}
      if(overlay is "bag" or "craft" or "talk" or "trade"&&world.HP>0){
       hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):overlay=="talk"?view.TalkClick(world,mx,my,m==516):overlay=="trade"?view.TradeClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
      }
@@ -151,6 +154,7 @@ class App {
       return 0;
      }
      hover=view.Pick(mx,my);
+     if(m==513&&overlay==""&&world.HP>0&&View.Button(mx,my) is >0 and int key){Key(key);return 0;}
      if(m==513&&hover is P p&&overlay==""&&Touch(p)){hover=null;Save();}
      return 0;
     case 15:
@@ -235,6 +239,9 @@ class App {
    world.Player=Village.Gate+new P(0,-1);world.HP=0;kit.Died=world.World.Month;world.Next();overlay="map";Shot("HeirMap");world.Player=Village.Gate+new P(0,-1);world.Use(Village.Gate);world.Player=new(26,12);world.HP=10;
    overlay="";view.OpenActions(camp.At,640,300,world);Shot("HeirMenu");view.Focus=null;overlay="build";view.OpenBuild(world,camp.At);Shot("HeirBuild");overlay="bag";view.OpenBox(world,world.BoxAt(camp.At)!);Shot("HeirStore");
    overlay="";world.TakeOver(camp.At);view.OpenActions(camp.At,640,300,world);Shot("HeirOwn");view.Focus=null;overlay="";
+   overlay="journal";view.OpenJournal(world);Shot("JournalCamp");world.Track("camp");kit=world.World.Hero;world.Fetch(world.BoxAt(camp.At)!,world.Inside(world.BoxAt(camp.At)!).First(s=>s.Id==Items.Wood),2);world.Player=Regions.PassSign+new P(0,1);world.Use(Regions.PassSign);
+   var client=world.Folks.First(n=>n.Role=="sawyer");world.Player=client.At+Village.Dir.First(d=>world.Passable(client.At+d)&&world.At(client.At+d)==null);world.Say(client,"take");kit.Items.Add(new(){Id=Items.Axe,Count=1,Quality=1,Wear=9,Tale=new(){Maker=0,Holder=2,Past=[new(){Kind="passed",From=0,Life=2,Turn=14}]}});world.Track("order");view.OpenJournal(world);Shot("JournalOrder");overlay="";Shot("GoalOrder");
+   world=Village.New();overlay="journal";view.OpenJournal(world);Shot("JournalNew");world.Track("free");overlay="";Shot("GoalFree");
    overlay="";return;
   }
   try{
@@ -245,7 +252,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.8.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.9.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);

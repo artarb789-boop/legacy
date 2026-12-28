@@ -1333,6 +1333,77 @@ var past37=v.World.Hero.Items.Single(s=>s.Id==Items.Axe).Tale!.Past!;Check(past3
 // Мастер куёт топор: его имя в истории.
 v=Village.New();var smith37=v.Folks.First(a=>a.Role=="smith");smith37.Shop!.Change(Items.Ore,0,1);v.Player=new(2,30);for(int i=0;i<200&&smith37.Shop.Count(Items.Axe,0)<2;i++)v.Wait();
 Check(v.Maker(smith37.Shop.Goods.Single(s=>s.Tale!=null))=="Мастер: Бран"&&smith37.Shop.Count(Items.Axe,0)==2,"smith signs his work, first stock stays unsigned");
+// Выбор цели: только известное, бесплатно, у каждой жизни свой.
+v=Village.New();string bell38=v.Goal;Check(v.Chosen==null&&bell38.Contains("меч")&&!Json(v).Contains("Chosen"),"bell stays the first hint, old saves get no extra field");
+Check(v.Aims.Count==4&&!v.Track("order")&&!v.Track("camp")&&!v.Track("nothing")&&v.Aims.Where(a=>a.Id is "order" or "camp").All(a=>a.Reason!=""&&a.Text=="")&&v.Turn==0,"unknown work cannot be tracked");
+int turn38=v.Turn;string same38=Json(v);Check(v.Track("free")&&v.Turn==turn38&&v.Goal!=bell38&&Json(Reload(v))==Json(v)&&Reload(v).Chosen=="free","choice is free and survives reload");
+v.Track("bell");Check(v.Goal==bell38,"bell can be chosen back");v.Chosen=null;Check(Json(v)==same38,"choice changes only the hint");
+_=(v.Duties,v.Landmarks,v.Keepsakes,v.Aims);Check(Json(v)==same38,"journal is read for free");
+v=Camp36();v.Name(Crate36(v).At);Check(v.Track("camp")&&v.Goal.Contains("рядом"),"own camp can be tracked");v.Player=Regions.PassSign+new P(0,1);v.Use(Regions.PassSign);Check(v.Goal.Contains("на Железном перевале")&&v.Goal.Contains("южные ворота")&&v.Landmarks.Count==1,"camp goal knows the way from town");
+v.Next();Check(v.Chosen==null&&v.Landmarks.Count==0&&!v.Track("camp"),"heir chooses for himself and does not know a living owner's camp");
+v=Heir37(true);Check(v.Track("camp")&&v.Goal.Contains("без хозяина"),"ownerless camp is a goal");
+v=Village.New();saw37=Zhdan(v);v.Player=saw37.At+new P(0,1);v.World.Hero.Wood=1;v.Say(saw37,"take");Check(v.Track("order")&&v.Goal.Contains("При себе: 1")&&v.Duties.Count==1,"accepted order can be tracked");
+v.Say(saw37,"quit");Check(v.Chosen=="order"&&v.Goal.Contains("Заказа нет")&&v.Duties.Count==0,"closed order says so");v.HP=0;Check(!v.Track("free"),"the dead choose nothing");
+// Мир 0.8 (устройство 6) копируется перед переходом, содержимое прежнее.
+v=FromJson(Json(Village.New()).Replace("\"Version\":"+Village.Layout,"\"Version\":6"));Check(v.Upgraded&&Json(v)==Json(Village.New())&&!Reload(v).Upgraded,"world 0.8 asks for a backup and keeps its content");
+// Сквозной прогон: герой только ходит и действует, никто его не переставляет.
+P Saw38()=>Enumerable.Range(0,Village.W).SelectMany(a=>Enumerable.Range(0,Village.H).Select(b=>new P(a,b))).First(p=>Village.Tile(p)=='W');
+P? Hop38(Village x,Func<P,bool> goal){
+ var from=new Dictionary<P,P>{[x.Player]=x.Player};var q=new Queue<P>([x.Player]);
+ while(q.Count>0){var p=q.Dequeue();if(goal(p)){if(p==x.Player)return null;while(from[p]!=x.Player)p=from[p];return p;}
+  foreach(var d in Village.Dir){var n=p+d;if(!from.ContainsKey(n)&&x.Passable(n)&&x.At(n)==null){from[n]=p;q.Enqueue(n);}}}
+ throw new Exception("no way from "+x.Player+" on "+x.Map);
+}
+void Near38(Village x,Func<P> to){for(int i=0;x.Player.Dist(to())>1;i++){
+ if(i>400||x.HP<=0)throw new Exception("lost at "+x.Player+" hp "+x.HP);
+ P t=to();var hop=Hop38(x,p=>p.Dist(t)<=1);if(hop is P h)x.Step(new(h.X-x.Player.X,h.Y-x.Player.Y));}}
+void Fell38(Village x){P t=default;Near38(x,()=>t=Trees38(x));if(!x.Use(t))throw new Exception("tree "+x.Journal[^1]);}
+P Trees38(Village x){var near=Flood38(x);return near.SelectMany(p=>Village.Dir.Select(d=>p+d)).Where(p=>x.TileAt(p)=='T'&&!x.Rim(p)).Distinct().OrderBy(p=>p.Dist(x.Player)).ThenBy(p=>p.Y).ThenBy(p=>p.X).First();}
+HashSet<P> Flood38(Village x){var seen=new HashSet<P>{x.Player};var q=new Queue<P>(seen);while(q.Count>0){var p=q.Dequeue();foreach(var d in Village.Dir)if(x.Passable(p+d)&&x.At(p+d)==null&&seen.Add(p+d))q.Enqueue(p+d);}return seen;}
+void Must38(bool ok,Village x,string what){if(!ok)throw new Exception(what+": "+x.Journal[^1]+" at "+x.Player+" turn "+x.Turn);}
+(Village world,List<string> log) Saga38(bool reload){
+ var x=Village.New();var log=new List<string>();
+ void Mark(string s){log.Add($"{s} · ход {x.Turn}, жизнь {x.Id+1}, монет {x.World.Hero.Money}");if(reload)x=Reload(x);}
+ Being Who(string role)=>x.Folks.First(n=>n.Role==role);
+ void Gate(){Near38(x,()=>Village.Gate);Must38(x.Use(Village.Gate)&&!x.Town,x,"gate");}
+ void Home(){Near38(x,()=>Regions.PassSign);Must38(x.Use(Regions.PassSign)&&x.Town,x,"home");}
+ // Первая жизнь: руда, топор, доски, лагерь.
+ Near38(x,()=>Village.Mine);Must38(x.Use(Village.Mine),x,"ore");Near38(x,()=>new P(12,10));Must38(x.Craft("axe"),x,"axe");Mark("топор");
+ Fell38(x);Near38(x,()=>Saw38());Must38(x.Craft("boards"),x,"boards");Mark("доски");
+ Gate();Near38(x,()=>new P(17,4));P spot=Village.Dir.Select(d=>x.Player+d).First(p=>x.Unsuited(p)=="");Must38(x.Build("crate",spot),x,"crate");x.Name(spot);
+ Must38(x.Track("camp"),x,"goal camp");Must38(x.Stow(Crate36(x),Own36(x,Items.Axe),1),x,"stow");Mark("лагерь");
+ Home();x.Next();Mark("смена");
+ // Вторая жизнь: просьба, топор, заказ, гибель у волка.
+ Near38(x,()=>Who("old").At);Must38(x.Say(Who("old"),"camp").spent,x,"ask");Mark("право на лагерь");
+ Gate();Near38(x,()=>spot);Must38(x.Fetch(Crate36(x),x.Inside(Crate36(x)).Single(),1),x,"fetch");Mark("топор у наследника");
+ Home();Near38(x,()=>Who("sawyer").At);int shelf=Who("sawyer").Shop!.Count(Items.Board,0);Must38(x.Say(Who("sawyer"),"take").spent&&x.Track("order"),x,"order");
+ int need=x.Job(Who("sawyer"))!.Count;for(int i=0;i<need;i++)Fell38(x);Near38(x,()=>Who("sawyer").At);Must38(x.Say(Who("sawyer"),"deliver").spent&&x.Job(Who("sawyer"))==null,x,"deliver");Mark("заказ сдан");
+ Gate();Near38(x,()=>spot);Must38(x.Stow(Crate36(x),Own36(x,Items.Axe),1),x,"stow again");
+ for(int i=0;x.HP>0;i++){Must38(i<900,x,"wolf");var beast=Who("wolf");if(beast.At.Dist(x.Player)<=1){x.Wait();continue;}if(Hop38(x,p=>p.Dist(beast.At)<=1) is P h)x.Step(new(h.X-x.Player.X,h.Y-x.Player.Y));}
+ Mark("гибель");x.Next();Must38(x.Track("free"),x,"goal free");Mark("смена");
+ // Третья жизнь: мастерская изменилась, лагерь унаследован, путь домой.
+ Near38(x,()=>Who("sawyer").At);for(int i=0;i<60&&Who("sawyer").Shop!.Count(Items.Board,0)<=shelf;i++)x.Wait();
+ Must38(Who("sawyer").Shop!.Count(Items.Board,0)>shelf,x,"workshop is the same");Mark($"досок у Ждана {shelf} → {Who("sawyer").Shop!.Count(Items.Board,0)}");
+ Gate();Near38(x,()=>spot);Must38(x.Use(spot),x,"inherit");Must38(x.Fetch(Crate36(x),x.Inside(Crate36(x)).Single(),1),x,"axe again");Mark("топор у третьего");
+ Home();Mark("дома");return (x,log);
+}
+var (saga38,log38)=Saga38(false);var (again38,_)=Saga38(true);
+foreach(var s in log38)Console.WriteLine("    "+s);
+Check(Json(saga38)==Json(again38),"three lives give the same world with and without reload");
+var axe38=saga38.World.Hero.Items.Single(s=>s.Id==Items.Axe);foreach(var s in saga38.History(axe38))Console.WriteLine("    "+s);
+Check(saga38.Town&&saga38.Id==2&&saga38.Maker(axe38)=="Мастер: Ивар, жизнь 1"&&saga38.History(axe38).Count==3&&Total(saga38,Items.Axe)==1&&saga38.Away[pass].Built!.All(b=>b.Items is not {Count:>0})&&saga38.Folks.Sum(n=>n.Shop?.Goods.Where(g=>g.Id==Items.Axe).Sum(g=>g.Count)??0)==1,"the first hero's axe came to the third one, no copies");
+Check(!saga38.Restored&&saga38.Heart!=null&&saga38.Camps.Count==1&&saga38.Keepsakes.Single().Contains("Ивар"),"camp, order and axe need no bell");
+// Свободная игра без колокола: заработок трудом и срок службы одного топора.
+v=Village.New();v.Track("free");Near38(v,()=>Village.Mine);v.Use(Village.Mine);Near38(v,()=>new P(12,10));v.Craft("axe");int earned38=0,felled38=0,sold38=0;
+while(v.Turn<400&&v.World.Hero.Working(Items.Axe)!=null){
+ while(v.Take>0&&v.World.Hero.Working(Items.Axe)!=null){Fell38(v);felled38++;}
+ Near38(v,()=>Zhdan(v).At);int had38=v.World.Hero.Money,logs38=v.World.Hero.Wood;
+ if(Zhdan(v).Shop!.Money<2)break;v.Deal(Zhdan(v),false,Items.Wood,0,Math.Min(logs38,Zhdan(v).Shop!.Money/2));earned38+=v.World.Hero.Money-had38;sold38+=logs38-v.World.Hero.Wood;
+}
+Console.WriteLine($"    вольный дровосек: ход {v.Turn}, срублено {felled38}, продано {sold38}, заработано {earned38}, осталось у Ждана {Zhdan(v).Shop!.Money}");
+Check(earned38>=10&&v.HP==10&&!v.Restored&&v.Thefts==0,"free life can earn a new axe by honest work");
+// Дорога домой: от штольни до указателя без настила и вещей.
+v=Out(Village.New());v.Folks.Clear();v.Player=Village.Dir.Select(d=>Regions.Journal+d).First(p=>v.Passable(p));Check(Flood38(v).Contains(Regions.PassSign+new P(0,1))&&v.World.Hero.Items.Count==0,"way home is dry and needs no things");
 // Повтор команды с устаревшим выбором: вещь уже не та, расходов быть не должно.
 Village Twin54(){var x=Village.New();x.Player=new(12,11);x.Ore=1;x.Craft("axe");x.World.Hero.Reset(x.World.Hero.Items.Single(),20);x.World.Hero.Give(Items.Axe,1,0,20);return x;}
 v=Twin54();v.Ore=2;Check(v.Mend(Items.Axe,0,20,false,null,Tale.None)&&v.Ore==1&&Free(v,()=>v.Mend(Items.Axe,0,20,false,null,Tale.None))&&v.World.Hero.Items.Where(s=>s.Id==Items.Axe).Select(s=>s.Wear).Order().SequenceEqual([0,20]),"stale repair of an unsigned thing costs nothing");

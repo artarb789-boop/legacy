@@ -113,7 +113,7 @@ partial class View {
   if(v.Carry)held.Insert(0,"сердце");
   if(held.Count==0)Text(984,245,"Сумка пуста",16,Muted);
   else{string line=string.Join(" · ",held);Text(984,239,char.ToUpper(line[0])+line[1..],16,Muted,268);Text(984,259,$"Груз {Items.Places(v.World.Hero.Used)} / {v.Room}",16,Muted);}
-  R(984,282,266,1,Edge);Text(984,300,"ЦЕЛЬ",14,Gold);Wrap(984,327,v.Goal,258,18,Paper);
+  R(984,282,266,1,Edge);Text(984,300,"ЦЕЛЬ",14,Gold);Text(1150,299,"J  Журнал",16,Green);Wrap(984,327,v.Goal,258,18,Paper);
   R(984,418,266,1,Edge);Text(984,434,"СОБЫТИЯ",14,Gold);
   int ylog=464;
   foreach(string msg in v.Journal.AsEnumerable().Reverse().Take(4)){
@@ -154,7 +154,7 @@ partial class View {
  void Overlay(Village v,string kind){
   for(int i=0;i<Pixels.Length;i++)Pixels[i]=Mix(Pixels[i],0x090f13,155);
   R(244,93,792,610,Ink);Frame(244,93,792,610,Gold);
-  string title=kind switch{"dead"=>"Герой погиб","map"=>v.Town?"Соль-Дол и окрестности":v.Land.Name,"life"=>"Оставить героя в деревне?","bag"=>bagLore?"Память мира":chest!=null?chest.Name:"Инвентарь   ·   "+v.World.Hero.Name,"skills"=>"Развитие героя","talk"=>partner!.Name,"trade"=>"Торговля   ·   "+partner!.Name,"craft"=>"Ремесло   ·   "+v.World.Hero.Name,"create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
+  string title=kind switch{"dead"=>"Герой погиб","journal"=>"Журнал   ·   "+v.World.Hero.Name,"map"=>v.Town?"Соль-Дол и окрестности":v.Land.Name,"life"=>"Оставить героя в деревне?","bag"=>bagLore?"Память мира":chest!=null?chest.Name:"Инвентарь   ·   "+v.World.Hero.Name,"skills"=>"Развитие героя","talk"=>partner!.Name,"trade"=>"Торговля   ·   "+partner!.Name,"craft"=>"Ремесло   ·   "+v.World.Hero.Name,"create"=>"Новая жизнь   ·   "+Creation.Name,"reset"=>"Начать заново?","menu"=>"Пауза",_=>"Как играть"};
   Text(283,119,title,26,Gold);
   if(kind=="map"){
    for(int y=0;y<v.Land.H;y++)for(int x=0;x<v.Land.W;x++){
@@ -195,6 +195,7 @@ partial class View {
   }else if(kind=="skills")Growth(v.World.Hero);
   else if(kind=="create"){Create();return;}
   else if(kind=="bag"){DrawBag(v);return;}
+  else if(kind=="journal"){DrawJournal(v);return;}
   else if(kind=="craft"){DrawCraft(v);return;}
   else if(kind=="talk"){DrawTalk(v);return;}
   else if(kind=="trade"){DrawTrade(v);return;}
@@ -204,7 +205,7 @@ partial class View {
     "reset"=>["Мир будет сохранён в резервной копии.","Enter   Выбрать героя для новой деревни"],
     "menu"=>["Enter   Сохранить и выйти","F2   Начать заново","Esc   Продолжить","F1   Управление"],
     "life"=>["Прежний герой останется здесь со своим клинком.","Ты сможешь встретить его и попросить меч и право на лагерь.","Деревня сохранит изменения. Назад переключиться нельзя.","Enter   Выбрать нового героя"],
-    _=>["Цель — вернуть сердце шагохода к деревенскому колоколу.","WASD или стрелки — один шаг. Время идёт с твоим ходом.","E — действие рядом. Чужое берут только нарочно: сундук или ПКМ. Заказы мастеров — в разговоре.","ЛКМ — действие рядом. ПКМ — меню действий и осмотр.","Бран берёт руду за клинок или монеты, продаёт стёганку. У Ждана доски и мешок.","Руда у горна — топор. C — рецепты. Износ топора и дубинки чинят в окне I.","Дерево рубят топором. Доска или древесина — настил через воду.","Если стражник настиг тебя, верни меч: E рядом с ним или с Браном.","Яра лечит и продаёт перевязи. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","L — оставить героя. Каждый ход сохраняется автоматически."]};
+    _=>["Цель выбираешь ты: J — журнал с заказами, метками и вещами.","WASD — шаг. E или щелчок — действие рядом. ПКМ — меню и осмотр.","Чужое берут нарочно: сундук или ПКМ. Заказы — в разговоре.","Бран берёт руду за клинок или монеты. У Ждана доски и мешок.","Руда у горна — топор. C — рецепты. Износ чинят в окне I.","Дерево рубят топором. Доска или древесина — настил через воду.","Если стражник настиг тебя, верни меч: E рядом с ним или с Браном.","Яра лечит и продаёт перевязи. Пробел — ждать. M — карта. K — навыки. I — вещи: их можно оставить наследнику.","C, затем B — постройки. Лагерь можно передать наследнику.","L — оставить героя. Надписи справа нажимаются мышью."]};
    int y=185;foreach(var l in lines){
     if(y>625)break;
     y=Wrap(284,y,l,705,18,Paper)+19;
