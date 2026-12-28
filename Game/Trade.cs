@@ -53,7 +53,7 @@ partial class View {
    for(int i=0;i<part.Count;i++){
     var (buy,s)=part[i];int y=LotTop+i*LotLine;bool on=pick is var (b,p)&&b==buy&&p==s;
     if(on){R(left-8,y,348,LotLine-2,Edge);R(left-8,y,3,LotLine-2,Gold);}
-    Text(left,y+4,$"{s.Title} ×{s.Count}",16,on?Paper:Muted,230);Text(left+240,y+4,"по "+v.Price(a,buy,s.Id,s.Quality),16,on?Gold:Muted,96);
+    Text(left,y+4,$"{s.Title} ×{s.Count}{(!buy&&s.Info.Slot!=""&&hero.Slot(s.Info.Slot)==s.Id?" · надето":"")}",16,on?Paper:Muted,230);Text(left+240,y+4,"по "+v.Price(a,buy,s.Id,s.Quality),16,on?Gold:Muted,96);
    }
    if(part.Count==0)Text(left,LotTop+4,side==0?"Нечего предложить":"Пусто",16,Muted);
   }
@@ -70,7 +70,8 @@ partial class View {
    if(why=="")Text(284,510,"После сделки",16,Muted);
    if(why=="")Text(416,510,$"у тебя {hero.Money+sign*sum}, у торговца {a.Shop!.Money-sign*sum}",16,Paper);
    if(want)Text(284,536,$"Место в сумке: займёт до {Items.Places(t.Info.Weight*amount)}, свободно {Items.Places(Math.Max(0,v.Room*2-hero.Used))}",16,Muted);
-   if(bargain!="")Text(284,562,bargain,16,Green,700);
+   string gain=want&&t.Info.Slot!=""?v.Compare(t.Info.Slot,t.Id):"";
+   if(bargain!="")Text(284,562,bargain,16,Green,700);else if(gain!="")Text(284,562,(t.Info.Slot==Items.InHand?"Если взять в руку: ":"Если надеть: ")+gain,16,Green,700);
    if(why==""){R(276,DealTop,720,32,Edge);Text(284,DealTop+7,want?"Купить":"Продать",16,Paper);Text(640,DealTop+7,"1 ход",16,Green);}
    else Text(284,DealTop+7,why,16,Red,700);
   }else{
