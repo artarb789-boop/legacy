@@ -1110,3 +1110,48 @@ Check(v.Say(Bran(v),"back").line.Contains("не знаю")&&v.World.Hero.Hand==n
 // Ждан: у склада есть место, которого не видно от штабеля.
 v=Village.New();Zhdan(v).At=new(8,42);v.Player=store31.At+new P(1,0);bool blind32=v.Watchers.All(n=>n.Role!="sawyer");Zhdan(v).At=new(10,40);Check(blind32&&v.Watchers.Any(n=>n.Role=="sawyer"),"sawyer can be robbed only from his blind side");
 v.Fetch(store31,Lie(v,store31,Items.Wood),2);v.World.Hero.Spend(Items.Wood,2);v.World.Hero.Money=9;Meet(v,"sawyer");Check(v.Closed(Zhdan(v))!=""&&Ask(v,Zhdan(v),"lesson")!.Ready&&v.Due(Zhdan(v))==4&&v.Say(Zhdan(v),"pay").spent&&v.Claim(Zhdan(v))==null&&v.World.Hero.Money==5,"sawyer is repaid for used timber");
+// Рабочий день мастеров.
+Trade forge33=Trades.Of("smith")!,saw33=Trades.Of("sawyer")!;
+Village Supply33(string role,int raw){var x=Village.New();x.Player=new(16,24);x.Folks.First(n=>n.Role==role).Shop!.Change(Trades.Of(role)!.Input,0,raw);return x;}
+void Pass33(Village x,int turns){for(int i=0;i<turns;i++)x.Wait();}
+int Shelf33(Village x,Trade t)=>x.Folks.First(n=>n.Role==t.Role).Shop!.Count(t.Output,0);
+int Raw33(Village x,Trade t)=>x.Folks.First(n=>n.Role==t.Role).Shop!.Count(t.Input,0);
+// Продать руду, дождаться работы, купить топор.
+v=Village.New();v.World.Hero.Give(Items.Ore,1);int coins33=Coins(v);Meet(v,"smith");Check(v.Deal(Bran(v),false,Items.Ore,0,1),"ore is sold to the smith");
+v.Player=new(16,24);Pass33(v,30);Check(Raw33(v,forge33)==0&&Shelf33(v,forge33)==2,"smith turns ore into an axe");
+v.World.Hero.Money+=10;Meet(v,"smith");Check(v.Deal(Bran(v),true,Items.Axe,0,1)&&v.World.Hero.Axe&&Shelf33(v,forge33)==1&&Coins(v)==coins33+10,"the result is bought, no coin lost");
+v=Supply33("sawyer",1);Pass33(v,20);Check(Raw33(v,saw33)==0&&Shelf33(v,saw33)==8,"sawyer turns a log into two boards");
+// Пустой склад: маршруты и мир прежние, мастер объясняет нужду.
+v=Village.New();v.Player=new(16,24);var seen33=new HashSet<P>();for(int i=0;i<200;i++){v.Wait();seen33.Add(Bran(v).At);}
+Check(!seen33.Contains(forge33.Place)&&Shelf33(v,forge33)==1&&Shelf33(v,saw33)==6&&!Json(v).Contains("\"Work\""),"nothing is made of nothing");
+v=Village.New();Meet(v,"smith");Check(Quiet(v,Bran(v),"work")&&v.Say(Bran(v),"work").line is var need33&&need33.Contains("Нужна железная руда")&&need33.Contains("у горна"),"smith says what he needs and where he works");
+Meet(v,"sawyer");Check(v.Say(Zhdan(v),"work").line.Contains("Нужна древесина")&&v.Closed(Zhdan(v))=="","sawyer too, and still trades");
+// Полка ограничена, лишнее сырьё не тратится.
+v=Supply33("smith",6);Pass33(v,400);Check(Shelf33(v,forge33)==forge33.Cap&&Raw33(v,forge33)==4&&Bran(v).Shop!.Work==0,"shelf of the smith is finite");
+Bran(v).Shop!.Change(Items.Axe,0,-1);Pass33(v,130);Check(Shelf33(v,forge33)==forge33.Cap&&Raw33(v,forge33)==3,"work goes on after a sale");
+v=Supply33("sawyer",9);Pass33(v,400);Check(Shelf33(v,saw33)==saw33.Cap&&Raw33(v,saw33)==6,"shelf of the sawyer is finite");
+// С загрузкой на каждом ходу и без неё — один и тот же мир.
+Village plain33=Supply33("smith",2),saved33=Supply33("smith",2);foreach(var x in new[]{plain33,saved33})Zhdan(x).Shop!.Change(Items.Wood,0,3);
+bool even33=true;for(int i=0;i<150;i++){plain33.Wait();saved33.Wait();saved33=Reload(saved33);if(i%10==0)even33&=Json(plain33)==Json(saved33);}
+Check(even33&&Json(plain33)==Json(saved33)&&Shelf33(saved33,forge33)==3&&Shelf33(saved33,saw33)==12,"reload neither repeats nor loses work");
+// Занятый станок: работа ждёт, начатое не пропадает.
+v=Supply33("smith",1);while(Bran(v).Shop!.Work<5)v.Wait();Bran(v).At=new(13,12);v.Player=forge33.Place;Pass33(v,8);
+Check(Bran(v).Shop!.Work==5&&Raw33(v,forge33)==1&&v.Near(Bran(v))&&v.Say(Bran(v),"work").line.Contains("на моём рабочем месте"),"hero in the way stops the work");
+v.Player=new(16,24);Pass33(v,20);Check(Shelf33(v,forge33)==2&&Raw33(v,forge33)==0,"work resumes from the same point");
+// Уход на перевал: город заморожен.
+v=Supply33("smith",2);while(Bran(v).Shop!.Work<5)v.Wait();v=Out(v);Calm(v);v.Player=new(16,4);string town33=System.Text.Json.JsonSerializer.Serialize(v.Away[Regions.SolDol]);Pass33(v,120);
+Check(System.Text.Json.JsonSerializer.Serialize(v.Away[Regions.SolDol])==town33&&!v.Town,"frozen town makes nothing");
+Check(Home(v)&&Shelf33(v,forge33)==1&&Raw33(v,forge33)==2,"no goods appear on return");
+// Чужое, личное и уникальное мастер не трогает.
+v=Village.New();v.World.Hero.Give(Items.Ore,2);v.Player=spotA;v.PutDown(Items.Ore,0,1);v.Player=new(16,24);Pass33(v,150);
+Check(v.World.Hero.Count(Items.Ore)==1&&v.Piles(spotA).Single().Count==1&&v.Inside(chest31).Count()==2&&v.Inside(store31).Count()==2&&v.Blade==Village.Table&&Shelf33(v,forge33)==1,"master uses only his own shop stock");
+// Проходы открыты: до станков и мастеров можно дойти в любую смену.
+v=Supply33("smith",3);Zhdan(v).Shop!.Change(Items.Wood,0,3);bool free33=true;var step33=Village.Dir;
+for(int i=0;i<96;i++){v.Wait();foreach(var goal in new[]{Village.Table,new P(12,10),Village.Saw,new P(16,48),chest31.At,store31.At}){
+ var reach33=new HashSet<P>{v.Player};var todo33=new Queue<P>(reach33);while(todo33.TryDequeue(out var p))foreach(var s33 in step33)if(v.Passable(p+s33)&&v.At(p+s33)==null&&reach33.Add(p+s33))todo33.Enqueue(p+s33);
+ free33&=step33.Append(new P(0,0)).Any(s33=>reach33.Contains(goal+s33));}}
+Check(free33,"working masters do not block the way");
+// Подпись станка и кража под присмотром занятого мастера.
+v=Supply33("smith",1);while(Bran(v).Shop!.Work<3)v.Wait();Check(v.Describe(new(12,10)).Contains("куёт топор")&&v.Describe(Bran(v).At).Contains("куёт топор"),"forge shows who is at work");
+v.Player=chest31.At+new P(-1,0);Check(v.Watchers.Contains(Bran(v)),"busy smith still watches his chest");
+v=Village.New();v.Player=new(16,24);Pass33(v,50);Check(v.Describe(new(12,10)).Contains("смена через 14"),"forge tells when the smith is back");
