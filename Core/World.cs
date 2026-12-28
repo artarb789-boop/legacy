@@ -89,10 +89,17 @@ public sealed class Life : IJsonOnDeserialized {
     public List<string> Traits {get;set;}=[];
     [JsonIgnore] public string Job=>(Origins.Professions.FirstOrDefault(p=>p.Id==Profession)??Origins.Professions[0]).Name;
     int Sum(Func<Trait,int> part)=>Origins.Traits.Where(t=>Traits.Contains(t.Id)).Sum(part);
-    [JsonIgnore] public int Boost=>50+Sum(t=>t.Boost);
+    [JsonIgnore] public int Boost=>Math.Max(0,50+(Stats.Intelligence-8)*10+Sum(t=>t.Boost));
+    // Вероятность уйти от удара в процентах. У обычного героя без опыта её нет.
+    [JsonIgnore] public int Evasion=>Math.Clamp((Stats.Dexterity-8)*5+Level(Legacy.Skills.Dodge)*10,0,60);
+    // За сколько клеток герой замечает хищника. Зверь чует человека за 6.
+    [JsonIgnore] public int Sense=>Math.Max(1,5+Stats.Perception-8);
+    // Товары, сделка с которыми уже чему-то научила. Повторная и обратная продажа опыта не даёт.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<string>? Traded {get;set;}
     // Вызывается только при рождении героя: загрузка бонусы не повторяет.
     public void Begin(Build build){
         Profession=build.Profession;Background=build.Background;Traits=[..build.Traits];
+        Stats=Origins.Natures.First(n=>n.Id==build.Nature).Stats();
         if(Origins.Professions.First(p=>p.Id==Profession).Skill is string craft){var p=Progress(craft);p.Practice=1;p.Theory=1;}
         if(Origins.Backgrounds.First(b=>b.Id==Background).Skill is string lore){var p=Progress(lore);p.Theory=Math.Min(Legacy.Progress.Max,p.Theory+1);}
     }

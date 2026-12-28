@@ -32,11 +32,15 @@ public sealed partial class Village {
  }
  bool Forgiven(Being a)=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id);
  // Почему цена отличается от обычной. Только личная память самого торговца об этой жизни.
- public string Terms(Being a)=>Forgiven(a)?"Бран помнит твою кражу: за руду платит на 1 меньше, инструменты дороже на 3.":a.Role=="sawyer"&&Taught(a)?"Своему ученику Ждан отдаёт доски за 1.":"Обычная цена.";
+ public string Terms(Being a)=>Forgiven(a)?"Бран помнит твою кражу: за руду платит на 1 меньше, инструменты дороже на 3.":a.Role=="sawyer"&&Taught(a)?"Своему ученику Ждан отдаёт доски за 1.":Haggle>0?$"Торговля {Haggle}: вещи от {Dear} монет дешевле на {Haggle}.":"Обычная цена.";
+ // Скидка умелого торговца действует только на дорогие вещи, поэтому перепродажа остаётся убыточной.
+ const int Dear=8,Notable=5;
+ int Haggle=>Math.Min(2,World.Hero.Level(Skills.Trading));
  // Цена за штуку, 0 — торговец этим не занимается. buy — покупает герой.
  public int Price(Being a,bool buy,string id,int quality){
   if(Market.All.FirstOrDefault(t=>t.Role==a.Role&&t.Id==id&&t.Quality==quality) is not Tariff t)return 0;
   int price=buy?t.Sells:t.Buys;if(price==0)return 0;
+  if(buy&&price>=Dear)price-=Haggle;
   if(Forgiven(a))return buy?price+3:Math.Max(1,price-1);
   return buy&&id==Items.Board&&a.Role=="sawyer"&&Taught(a)?1:price;
  }
@@ -66,6 +70,9 @@ public sealed partial class Village {
   if(buy){shop.Change(id,quality,-count);hero.Give(id,count,quality);hero.Money-=sum;shop.Money+=sum;}
   else{hero.Lose(id,count,quality);shop.Change(id,quality,count);hero.Money+=sum;shop.Money-=sum;}
   Add($"{(buy?"Куплено":"Продано")}: {Items.Title(id,quality).ToLower()} ×{count} за {sum}. Монет: {hero.Money}.");
+  // Учит только значимая сделка и только первый раз с этим товаром за жизнь, в любую сторону.
+  string kind=id+quality;
+  if(sum>=Notable&&hero.Traded?.Contains(kind)!=true){(hero.Traded??=[]).Add(kind);Practice(Skills.Trading);}
   Advance();return true;
  }
 }

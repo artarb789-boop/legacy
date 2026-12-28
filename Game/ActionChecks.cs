@@ -73,6 +73,9 @@ static class ActionChecks {
   v=Village.New();v.World.Hero.Give(Items.Pack,1);v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==Items.Pack&&v.Turn==1);
   v.World.Hero.Wood=5;u.OpenBag();u.BagKey(v,40);u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==1&&v.World.Hero.Back==Items.Pack);
   u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(true,false)&&v.World.Hero.Back==null&&v.World.Hero.Wood==2&&v.Piles(v.Player).Single().Count==3&&v.Turn==2);
+  // Склад выбирают клавишами и мышью, экран мира не меняет.
+  u.Creation=new();u.Creation.Move(-1,0);u.Creation.Move(0,1);Check(u.Creation.Column==3&&u.Creation.Build.Nature==Origins.Natures[1].Id);
+  Check(u.PickCreation(850,200)==(3,0)&&u.PickCreation(850,340)==(3,4)&&u.PickCreation(290,200)==(0,0)&&u.PickCreation(420,200)==(1,0)&&u.PickCreation(620,260)==(2,1)&&u.PickCreation(850,380)==null&&u.PickCreation(300,610)==(-1,0));
   Console.WriteLine("PASS actions");
  }
 }

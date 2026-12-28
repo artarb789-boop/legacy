@@ -1,5 +1,5 @@
 namespace Legacy;
-// Характеристики даны герою от рождения и не растут от работы. Пока действует только сила.
+// Характеристики даны герою от рождения и не растут от работы. 8 — обычный человек, от этого числа считаются все поправки.
 public sealed class Stats {
  public int Strength {get;set;}=8;
  public int Dexterity {get;set;}=8;
@@ -39,13 +39,16 @@ public sealed class Progress {
 // Deed — дело, которое учит. Exp — опыт за него, Cap — до какого уровня оно учит, Perks — что даёт уровень практики.
 public sealed record SkillInfo(string Id,string Name,string Deed,int Exp,int Cap,params (int Level,string Text)[] Perks);
 public static class Skills {
- public const string Mining="mining",Smithing="smithing",Woodcutting="woodcutting",Carpentry="carpentry",Athletics="athletics";
+ public const string Mining="mining",Smithing="smithing",Woodcutting="woodcutting",Carpentry="carpentry",Athletics="athletics",Melee="melee",Dodge="dodge",Trading="trading";
  // Баланс для плейтеста. ID попадают в сохранения, менять их нельзя.
  public static readonly SkillInfo[] All=[
   new(Mining,"Горное дело","за руду",10,2),
   new(Smithing,"Кузнечное дело","за ковку",10,2,(1,"добротные топоры")),
   new(Woodcutting,"Лесозаготовка","за дерево",5,3,(1,"дерево даёт 2 древесины")),
   new(Carpentry,"Плотницкое дело","за изделие или настил",4,3,(1,"3 доски из древесины")),
-  new(Athletics,"Атлетика","за полную ношу у реки",10,2,(1,"груз +1"),(2,"груз +2"))];
+  new(Athletics,"Атлетика","за полную ношу у реки",10,2,(1,"груз +1"),(2,"груз +2")),
+  new(Melee,"Ближний бой","за побеждённого зверя",10,2,(1,"урон +1"),(2,"урон +2")),
+  new(Dodge,"Уклонение","за пережитое нападение зверя",5,2,(1,"уклонение +10%"),(2,"уклонение +20%")),
+  new(Trading,"Торговля","новый товар от 5 монет",5,2,(1,"вещи от 8 монет: -1"),(2,"вещи от 8 монет: -2"))];
  public static SkillInfo Info(string id)=>All.First(s=>s.Id==id);
 }
