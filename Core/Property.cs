@@ -24,6 +24,7 @@ public sealed partial class Village {
  void Furnish(){Boxes??=[];foreach(var b in Property.Boxes)if(!Boxes.ContainsKey(b.Id))Boxes[b.Id]=Property.Fresh(b.Id);}
  public Box? BoxAt(P p)=>BuiltAt(p) is {Id:"crate"} s?new("crate",Label(s),"",p,s):Town?Property.Boxes.FirstOrDefault(b=>b.At==p):null;
  // Содержимое лежит в самом ящике, поэтому одинаковые координаты на разных картах не путаются.
+ // Создаёт список, поэтому годится только для изменения. Искать и смотреть нужно через Inside.
  List<Stack> Hold(Box b)=>b.Site is Site s?s.Items??=[]:Boxes![b.Id];
  // Пустой ящик не оставляет следа в сохранении.
  static void Tidy(Box b){if(b.Site?.Items is {Count:0})b.Site.Items=null;}
@@ -46,7 +47,7 @@ public sealed partial class Village {
  }
  // Берёт сколько помещается, но не больше count. Чужая вещь остаётся чужой и в сумке.
  public bool Fetch(Box b,Stack s,int count){
-  if(Barred(b)!=""||count<1||Hold(b).FirstOrDefault(x=>x.Same(s)) is not Stack pile)return false;
+  if(Barred(b)!=""||count<1||Inside(b).FirstOrDefault(x=>x.Same(s)) is not Stack pile)return false;
   int take=Math.Min(Math.Min(count,pile.Count),World.Hero.Fits(s.Id));
   if(take==0){Add("Больше не унести. I — вещи: что-нибудь можно положить.");return false;}
   var (id,quality,wear,owner)=(s.Id,s.Quality,s.Wear,s.Owner);

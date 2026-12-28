@@ -1272,6 +1272,16 @@ Check(v.Inside(Crate36(v)).Any()&&v.Reach(Crate36(v))&&Free(v,()=>v.Fetch(Crate3
 v=Camp36();v.World.Hero.Give(Items.Ore,1,0,0,"smith");v.Stow(Crate36(v),Own36(v,Items.Ore),1);v.Player=Regions.PassSign+new P(0,1);v.Use(Regions.PassSign);
 var smith36=v.Folks.First(a=>a.Role=="smith");smith36.Memories.Add(new(){Kind=Village.Taken,Life=v.Id,Turn=v.Turn,Owner="smith",Goods=[new(){Id=Items.Ore,Count=1}]});v.Player=smith36.At+new P(0,1);v.World.Hero.Money=20;
 Check(v.Say(smith36,"pay").spent&&v.Claim(smith36)==null&&v.Away[pass].Built!.First(s=>s.Id=="crate").Items!.Single() is {Id:Items.Ore,Count:1,Owner:null},"paid goods in the camp crate are no longer stolen");
+// Отказ на пустом складе ничего не меняет, разборка доступна и после загрузки.
+v=Camp36();v.World.Hero.Give(Items.Ore,1);v.Stow(Crate36(v),Own36(v,Items.Ore),1);var last36=v.Inside(Crate36(v)).Single();v.Fetch(Crate36(v),last36,1);string calm36=Json(v);
+Check(!v.Fetch(Crate36(v),new Stack{Id=Items.Ore,Count=1},1)&&!v.Fetch(Crate36(v),last36,1)&&Json(v)==calm36&&v.Unrazable(Crate36(v).At)=="","failed fetch leaves the empty crate as it was");
+v=Reload(v);Check(v.Raze(Crate36(v).At),"empty crate is dismantled after reload");
+v=Camp36();Crate36(v).Site!.Items=[];v=Reload(v);Check(v.Raze(Crate36(v).At),"crate saved with an empty list is dismantled too");
+// Возмещение одной штуки из двух освобождает только одну. После загрузки её можно взять при хозяине.
+v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,2);v.Build("crate",yard35);v.World.Hero.Give(Items.Ore,2,0,0,"smith");v.Stow(Crate36(v),Own36(v,Items.Ore),2);
+smith36=v.Folks.First(a=>a.Role=="smith");smith36.Memories.Add(new(){Kind=Village.Taken,Life=v.Id,Turn=v.Turn,Owner="smith",Goods=[new(){Id=Items.Ore,Count=1}]});v.World.Hero.Money=20;v.Player=smith36.At+new P(0,1);v.Say(smith36,"pay");v=Reload(v);
+smith36=v.Folks.First(a=>a.Role=="smith");v.Player=new(16,24);smith36.At=new(16,22);var paid36=v.Inside(Crate36(v)).ToList();
+Check(paid36.Count==2&&paid36.All(s=>s.Count==1)&&v.Sees(smith36.At,v.Player)&&v.Fetch(Crate36(v),paid36.Single(s=>s.Owner==null),1)&&v.Claim(smith36)==null,"one paid unit is free, the other stays stolen");
 // Наследство: право на лагерь переходит без копирования, чужое остаётся чужим.
 Village Heir37(bool dead,string name="Ивар"){
  var x=Camp36();x.World.Hero.Wood=2;x.World.Hero.Give(Items.Ore,1,0,0,"smith");x.Stow(Crate36(x),Own36(x,Items.Wood),2);x.Stow(Crate36(x),Own36(x,Items.Ore),1);x.Name(Crate36(x).At);
