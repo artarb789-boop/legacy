@@ -66,10 +66,14 @@ public sealed class Life : IJsonOnDeserialized {
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Back {get;set;}
     // Сколько ударов принято в защите: смягчается каждый второй, начиная с первого.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Struck {get;set;}
+    // Незакрытая рана. Сама она не проходит и здоровья каждый ход не отнимает.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool Wound {get;set;}
+    // Сколько здоровья возвращает перевязь в этих руках.
+    [JsonIgnore] public int Care=>2+Math.Min(2,Level(Legacy.Skills.Aid));
     public string? Slot(string slot)=>slot==Legacy.Items.InHand?Hand:slot==Legacy.Items.OnBody?Body:Back;
     public void Fill(string slot,string? id){if(slot==Legacy.Items.InHand)Hand=id;else if(slot==Legacy.Items.OnBody)Body=id;else Back=id;}
     // Копия для примерки: сами вещи и герой не меняются.
-    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back};
+    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back,Wound=Wound};
     // Занятое место в половинах.
     [JsonIgnore] public int Used=>Items.Sum(s=>s.Count*s.Info.Weight)-Items.Where(s=>s.Info.Tool).Select(s=>s.Info).Distinct().Sum(i=>i.Weight)-Outfit(i=>i.Weight);
     // Сумма по надетому на корпус и спину. Вещь в руке место занимает, как и раньше.

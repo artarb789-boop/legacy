@@ -26,7 +26,7 @@ public sealed partial class Village {
    "guard"=>"«В деревне спокойно. Пусть так и будет».",
    "sawyer"=>Taught(a)?"«Рука уже увереннее. О чём спросишь?»":"«Дерево счёт любит. Спрашивай, пока пила остывает».",
    "old"=>$"«{World.Lives[a.Old].Name}, жизнь {a.Old+1}. Теперь дорога твоя».",
-   _=>HP<10?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
+   _=>!Healthy?"«Да на тебе живого места нет. Садись».":"«Доброй дороги. Раны заживают, если их не прятать»."};
  }
  static string Quote(string line)=>line[(line.IndexOf(": «")+2)..];
  public List<Reply> Replies(Being a){
@@ -50,7 +50,8 @@ public sealed partial class Village {
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
     list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));break;
    default:
-    list.Add(new("heal","Перевязать раны, +"+Math.Min(4,10-HP)+" здоровья",true,HP>=10?"Ран нет.":""));
+    list.Add(new("heal",(World.Hero.Wound?"Закрыть рану, +":"Перевязать раны, +")+Math.Min(4,10-HP)+" здоровья",true,Healthy?"Ран нет.":""));
+    if(a.Shop!=null)list.Add(new("shop","Торговать"));
     list.Add(new("wolves","Кого бояться за рекой?"));list.Add(new("village","Чем живёт деревня?"));break;
   }
   list.Add(new(Leave,"Уйти"));return list;

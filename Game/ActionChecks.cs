@@ -76,6 +76,9 @@ static class ActionChecks {
   // Склад выбирают клавишами и мышью, экран мира не меняет.
   u.Creation=new();u.Creation.Move(-1,0);u.Creation.Move(0,1);Check(u.Creation.Column==3&&u.Creation.Build.Nature==Origins.Natures[1].Id);
   Check(u.PickCreation(850,200)==(3,0)&&u.PickCreation(850,340)==(3,4)&&u.PickCreation(290,200)==(0,0)&&u.PickCreation(420,200)==(1,0)&&u.PickCreation(620,260)==(2,1)&&u.PickCreation(850,380)==null&&u.PickCreation(300,610)==(-1,0));
+  // Перевязь в окне вещей: здоровому отказ без хода, раненому ход и расход.
+  v=Village.New();v.World.Hero.Give(Items.Bandage,1);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.World.Hero.Count(Items.Bandage)==1);
+  v.HP=6;v.World.Hero.Wound=true;Check(u.BagKey(v,13)==(true,false)&&v.HP==8&&!v.World.Hero.Wound&&v.Turn==1&&v.World.Hero.Items.Count==0);
   Console.WriteLine("PASS actions");
  }
 }

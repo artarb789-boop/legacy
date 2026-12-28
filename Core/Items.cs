@@ -15,7 +15,7 @@ public class Stack {
 public sealed class Loot : Stack { public P At {get;set;} }
 public static class Items {
  // ID попадают в сохранения, менять их нельзя.
- public const string Axe="axe",Ore="ore",Wood="wood",Board="board",Club="club",Coin="coin",Vest="vest",Pack="pack";
+ public const string Axe="axe",Ore="ore",Wood="wood",Board="board",Club="club",Coin="coin",Vest="vest",Pack="pack",Cloth="cloth",Bandage="bandage";
  // Слоты снаряжения.
  public const string InHand="hand",OnBody="body",OnBack="back";
  public static readonly ItemInfo[] All=[
@@ -26,6 +26,8 @@ public static class Items {
   new(Board,"Доски",1,"Одна доска — одна клетка настила. Вдвое легче древесины."),
   new(Vest,"Стёганка",2,"Надетая смягчает каждый второй удар на 1 и не занимает места.",Slot:OnBody,Armor:1),
   new(Pack,"Заплечный мешок",2,"За спиной даёт 2 места в сумке и сам их не занимает.",Slot:OnBack,Room:2),
+  new(Cloth,"Ткань",1,"Из ткани делают перевязи. Продаёт Яра."),
+  new(Bandage,"Перевязь",1,"Закрывает рану и возвращает 2 здоровья, с опытом больше."),
   new(Coin,"Монеты",0,"Деньги прежней жизни.")];
  public static ItemInfo Info(string id)=>All.First(i=>i.Id==id);
  public static string Title(string id,int quality)=>Info(id) is var i&&quality>0&&i.Fine!=""?i.Fine:i.Name;
