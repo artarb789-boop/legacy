@@ -74,6 +74,7 @@ class App {
  // E и щелчок: с жителем начинается разговор, остальное выполняется сразу.
  static bool Touch(P p){
   if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
+  if(world.HP>0&&world.BoxAt(p) is Box box&&world.Reach(box)){view.OpenBox(world,box);overlay="bag";return false;}
   return world.Use(p);
  }
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";Follow();}
@@ -183,6 +184,27 @@ class App {
    overlay="trade";world=Village.New();world.Ore=3;bran=world.Folks.First(n=>n.Role=="smith");world.Player=bran.At+new P(0,1);view.OpenTrade(bran);view.TradeKey(world,32);Shot("TradeSell");
    world.Ore=0;world.World.Hero.Money=6;world.World.Hero.Give(Items.Axe,1,1);world.World.Hero.Wood=2;var zhdan=world.Folks.First(n=>n.Role=="sawyer");world.Player=zhdan.At+new P(0,1);view.OpenTrade(zhdan);view.TradeKey(world,40);view.TradeKey(world,40);view.TradeKey(world,39);Shot("TradeBuy");
    world.World.Hero.Money=1;Shot("TradeRefuse");
+   overlay="bag";world=Village.New();world.Player=new(16,24);var kit=world.World.Hero;kit.Axe=true;kit.Give(Items.Vest,1);kit.Give(Items.Pack,1);kit.Wood=1;world.Wear(Items.Pack);view.OpenBag();view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,13);Shot("GearWear");
+   world.Wear(Items.Vest);world.Wield(Items.Axe);kit.Wood=5;world.Player=new(16,25);world.PutDown(Items.Wood,0,1);kit.Wood=5;view.OpenBag();view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,13);view.BagKey(world,40);Shot("GearFull");
+   overlay="trade";world=Village.New();world.World.Hero.Money=9;zhdan=world.Folks.First(n=>n.Role=="sawyer");world.Player=zhdan.At+new P(0,1);view.OpenTrade(zhdan);view.TradeKey(world,40);Shot("GearBuy");
+   overlay="";world.World.Hero.Give(Items.Vest,1);world.World.Hero.Give(Items.Pack,1);world.Player=new(16,24);world.PutDown(Items.Vest,0,1);world.Player=new(15,24);world.PutDown(Items.Pack,0,1);world.Player=new(16,25);world.World.Hero.Give(Items.Vest,1);world.Wear(Items.Vest);Shot("GearGround");
+   world=Village.New(new Build("miner","sawmill",Origins.QuickLearner,Origins.WeakBack){Nature="keen"});kit=world.World.Hero;foreach(var id in new[]{Skills.Melee,Skills.Dodge,Skills.Trading,Skills.Smithing,Skills.Woodcutting,Skills.Athletics})kit.Progress(id).Train(12,2);overlay="skills";Shot("Growth");
+   overlay="";world.Player=world.Folks.First(n=>n.Role=="wolf").At+new P(-8,0);Shot("Threat");
+   overlay="create";view.Creation=new(){Name="Мира"};view.Creation.Pick(1,3);view.Creation.Pick(2,2);view.Creation.Pick(3,2);Shot("CreateNature");
+   world=Village.New();kit=world.World.Hero;kit.Give(Items.Axe,1);kit.Give(Items.Cloth,1);kit.Give(Items.Bandage,2);world.Wield(Items.Axe);var beast=world.Folks.First(n=>n.Role=="wolf");beast.Hp=99;world.Player=beast.At+new P(-1,0);while(!kit.Wound)world.Wait();overlay="";Shot("Wound");
+   overlay="bag";view.OpenBag();view.BagKey(world,40);view.BagKey(world,40);view.BagKey(world,13);Shot("WoundBag");
+   var yara=world.Folks.First(n=>n.Role=="villager");world.Player=yara.At+new P(0,1);overlay="talk";view.OpenTalk(world,yara);Shot("WoundTalk");
+   overlay="craft";view.OpenCraft(world);view.CraftKey(world,38);Shot("CraftBandage");
+   kit.Progress(Skills.Mining).Train(5,2);foreach(var s in Skills.All)kit.Progress(s.Id).Train(3,2);overlay="skills";Shot("GrowthAll");overlay="help";Shot("Help");
+   world=Village.New();kit=world.World.Hero;kit.Give(Items.Axe,1,1,41);kit.Give(Items.Axe,1,0,30);kit.Give(Items.Club,1,0,9);kit.Money=12;kit.Hand=Items.Axe;world.Ore=1;world.Player=new(12,11);var brann=world.Folks.First(n=>n.Role=="smith");brann.At=new(13,11);
+   overlay="bag";view.OpenBag();view.BagKey(world,13);view.BagKey(world,40);Shot("Repair");overlay="bag";view.OpenBag();view.BagKey(world,40);view.BagKey(world,13);Shot("Broken");
+   overlay="talk";view.OpenTalk(world,brann);Shot("RepairTalk");
+   var saw=world.Folks.First(n=>n.Role=="sawyer");world.Player=saw.At+new P(0,1);overlay="trade";view.OpenTrade(saw);Shot("RepairTrade");
+   world=Village.New();kit=world.World.Hero;world.Player=new(17,10);kit.Wood=1;overlay="";view.OpenActions(new(18,10),480,300,world);Shot("ChestMenu");view.Focus=null;
+   overlay="bag";view.OpenBox(world,Property.Boxes[0]);view.BagKey(world,40);view.BagKey(world,13);Shot("ChestSteal");
+   world.Fetch(Property.Boxes[0],world.Inside(Property.Boxes[0]).Last(),2);view.OpenBox(world,Property.Boxes[0]);view.BagKey(world,65);view.BagKey(world,13);Shot("ChestReturn");
+   world.Player=new(23,40);world.Stow(Property.Boxes[2],kit.Items.First(s=>s.Id==Items.Wood),1);view.OpenBox(world,Property.Boxes[2]);view.BagKey(world,13);Shot("ChestCommon");
+   world.PutDown(Items.Ore,0,1,0,"smith");overlay="";Shot("ChestGround");
    overlay="";return;
   }
   try{
@@ -193,7 +215,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.6.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.7.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);
