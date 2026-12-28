@@ -12,7 +12,7 @@ public sealed partial class Village {
  // Своя незакрытая кража, которую Бран видел. О тайной краже он не знает.
  [System.Text.Json.Serialization.JsonIgnore] public bool Grudge=>Folks.Concat(Away.Values.SelectMany(a=>a.Folks)).Any(a=>a.Role=="smith"&&a.Memories.Any(m=>m.Kind=="theft"&&m.Life==Id&&m.Closed<0));
  // Единственное право на покупку «Зари»: почему Бран сейчас не возьмёт руду. Пустая строка — возьмёт.
- [System.Text.Json.Serialization.JsonIgnore] public string Unsold=>Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Legal?"Клинок уже твой. Забери его со стола.":Ore<1?"Нужна 1 руда из западной жилы.":"";
+ [System.Text.Json.Serialization.JsonIgnore] public string Unsold=>Refusal!=""?Refusal:!Stocked?"Клинка на столе нет.":Legal?"Клинок уже твой. Забери его со стола.":Fair<1?"Нужна 1 руда из западной жилы.":"";
  // Клинок оплачен, но ещё лежит на столе.
  [System.Text.Json.Serialization.JsonIgnore] public bool Paid=>Stocked&&Legal&&Refusal=="";
  string Refusal=>Wanted?"Сначала верни клинок.":Grudge?"Бран ждёт клинок обратно.":"";
@@ -64,7 +64,7 @@ public sealed partial class Village {
   if(!reply.Ready)return (reply.Reason,false);
   if(id=="shop")return (Terms(a),false);
   if(!reply.Deed)return (Answer(a,id),false);
-  if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
+  if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true,worn.Owner);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
   string line;
   if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
   else{

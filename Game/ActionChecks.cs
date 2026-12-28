@@ -82,6 +82,12 @@ static class ActionChecks {
   // Починка в окне вещей: у горна за руду, вдали от него отказ без хода.
   v=Village.New();v.World.Hero.Give(Items.Axe,1,0,20);v.Ore=1;v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.Ore==1);
   v.Player=new(12,11);Check(u.BagKey(v,13)==(true,false)&&v.Ore==0&&v.World.Hero.Count(Items.Axe,0)==1&&v.Turn==1);
+  // Сундук: меню и просмотр бесплатны, кража только явным действием, возврат той же вещи.
+  v=Village.New();v.Player=new(17,10);var trunk=Property.Boxes[0];u.OpenActions(trunk.At,400,300,v);Check(!u.Choose(v)&&u.Request=="bag"&&v.Turn==0&&v.World.Hero.Items.Count==0);u.Request="";
+  Check(u.BagKey(v,40)==(false,false)&&u.BagKey(v,38)==(false,false)&&u.BagKey(v,13)==(false,false)&&u.BagKey(v,27)==(false,false)&&v.Turn==0);
+  Check(u.BagKey(v,13)==(false,false)&&u.BagKey(v,13)==(true,false)&&v.Turn==1&&v.World.Hero.Items.Single().Owner=="smith");
+  Check(u.BagClick(v,300,230,false)==(false,false)&&u.BagClick(v,300,540,false)==(true,false)&&v.World.Hero.Items.Count==0&&v.Turn==2&&u.BagKey(v,27)==(false,true));
+  v.Player=new(23,40);u.OpenBox(v,Property.Boxes[2]);Check(u.BagKey(v,13)==(false,false)&&u.BagClick(v,700,230,false)==(false,false)&&u.BagKey(v,27)==(false,true)&&v.Turn==2);
   Console.WriteLine("PASS actions");
  }
 }

@@ -1026,3 +1026,39 @@ for(int i=0;i<24;i++)smith30.Reset(smith30.Working(Items.Axe)!,smith30.Working(I
 Meet(v,"sawyer");Check(v.Deal(Zhd(v),false,Items.Axe,1,1,24)&&smith30.Money==5&&Zhd(v).Shop!.Count(Items.Axe,1,24)==1,"worn axe is sold as worn");
 v=Reload(v);v.Next();var heir30=v.World.Hero;heir30.Money=8;Meet(v,"sawyer");Check(v.Deal(Zhd(v),true,Items.Axe,1,1,24)&&heir30.Count(Items.Axe,1,24)==1&&heir30.Money==0,"heir buys back the same axe");
 v.Ore=1;heir30.Progress(Skills.Smithing).Practice=1;v.Player=new(12,11);Check(v.Mend(Items.Axe,1,24,false)&&heir30.Count(Items.Axe,1)==1&&heir30.Yield==2,"heir makes it whole");
+// Сундуки и собственность.
+Box chest31=Property.Boxes[0],store31=Property.Boxes[1],free31=Property.Boxes[2];
+int Every(Village x,string id)=>x.World.Lives.Sum(l=>l.Count(id))+x.Ground.Concat(x.Away.Values.SelectMany(a=>a.Ground)).Concat(x.Boxes!.Values.SelectMany(b=>b)).Concat(x.Folks.Concat(x.Away.Values.SelectMany(a=>a.Folks)).Where(n=>n.Shop!=null).SelectMany(n=>n.Shop!.Goods)).Where(s=>s.Id==id).Sum(s=>s.Count);
+Stack Lie(Village x,Box b,string id)=>x.Inside(b).First(s=>s.Id==id);
+v=Village.New();Check(Property.Boxes.All(b=>v.TileAt(b.At)=='C'&&!v.Passable(b.At)&&Village.Dir.Any(d=>v.Passable(b.At+d)))&&v.Inside(chest31).All(s=>s.Owner=="smith")&&v.Inside(store31).All(s=>s.Owner=="sawyer")&&!v.Inside(free31).Any(),"three boxes with their owners");
+v.Player=chest31.At+new P(-1,0);int goods31=v.Folks.Where(n=>n.Shop!=null).Sum(n=>n.Shop!.Goods.Sum(s=>s.Count));v.Fetch(chest31,Lie(v,chest31,Items.Club),1);
+Check(v.Folks.Where(n=>n.Shop!=null).Sum(n=>n.Shop!.Goods.Sum(s=>s.Count))==goods31&&v.Folks.Where(n=>n.Shop!=null).All(n=>n.Shop!.Goods.All(s=>s.Owner==null)),"shop stock is not the chest");v=Village.New();
+// E открывает, но ничего не берёт.
+v.Player=chest31.At+new P(-1,0);Check(v.Nearby()==chest31.At&&v.Verb(chest31.At)=="Открыть"&&Free(v,()=>v.Use(chest31.At))&&v.World.Hero.Items.Count==0,"plain use of a chest steals nothing");
+var ore31=Lie(v,chest31,Items.Ore);int all31=Every(v,Items.Ore);
+Check(v.Fetch(chest31,ore31,1)&&v.World.Hero.Count(Items.Ore,0,0,"smith")==1&&Lie(v,chest31,Items.Ore).Count==1&&v.Turn==1&&Every(v,Items.Ore)==all31&&v.Journal[^1].Contains("Брана"),"part of a stack is taken and stays foreign");
+v.World.Hero.Give(Items.Ore,1);Check(v.World.Hero.Items.Count(s=>s.Id==Items.Ore)==2&&v.Fair==1,"own and foreign ore do not mix");
+Check(Free(v,()=>v.Stow(chest31,v.World.Hero.Items.First(s=>s.Owner==null),1))&&Free(v,()=>v.Fetch(store31,Lie(v,store31,Items.Wood),1)),"no gifts to the owner's chest, no reach from afar");
+Check(v.Stow(chest31,v.World.Hero.Items.First(s=>s.Owner=="smith"),1)&&Lie(v,chest31,Items.Ore).Count==2&&v.Inside(chest31).Count()==2,"returned thing joins its stack");
+// Земля: чужое остаётся чужим и обычным E не поднимается.
+v=Village.New();v.Player=chest31.At+new P(-1,0);v.Fetch(chest31,Lie(v,chest31,Items.Ore),2);v.Player=spotA;Check(v.PutDown(Items.Ore,0,2,0,"smith")&&v.Piles(spotA).Single().Owner=="smith"&&v.Describe(spotA+new P(9,9))!=""&&Free(v,()=>v.Use(spotA))&&v.Piles(spotA).Single().Count==2,"plain use never lifts a foreign thing");
+v.World.Hero.Wood=1;v.PutDown(Items.Wood,0,1);Check(v.Use(spotA)&&v.World.Hero.Wood==1&&v.Ore==0,"plain use picks the free thing from the same place");
+Check(v.PickUp(spotA,Items.Ore,0,1,0,"smith")&&v.World.Hero.Count(Items.Ore,0,0,"smith")==1&&v.Piles(spotA).Single() is {Count:1,Owner:"smith"}&&Json(Reload(v))==Json(v),"explicit choice lifts part, owner survives reload");
+// Общий ящик: частичная стопка, чужая вещь внутри, наследник.
+v.Player=free31.At+new P(-1,0);v.World.Hero.Give(Items.Board,4);int boards31=Every(v,Items.Board);
+Check(v.Stow(free31,v.World.Hero.Items.First(s=>s.Id==Items.Board),3)&&v.Stow(free31,v.World.Hero.Items.First(s=>s.Owner=="smith"),1)&&v.Inside(free31).Count()==2&&v.World.Hero.Count(Items.Board)==1&&Every(v,Items.Board)==boards31,"common box keeps stacks and owners apart");
+v=Reload(v);v.Next();v.Player=free31.At+new P(-1,0);Check(v.Fetch(free31,Lie(v,free31,Items.Board),9)&&v.World.Hero.Count(Items.Board,0)==3&&Lie(v,free31,Items.Ore).Owner=="smith","heir takes the stock, foreign ore is still foreign");
+// Торговля: хозяин своё не покупает, другой торговец покупает, выкупленное становится своим.
+v=Village.New();v.World.Hero.Give(Items.Ore,1,0,0,"smith");Meet(v,"smith");Check(v.Fair==0&&Free(v,()=>v.Deal(Bran(v),false,Items.Ore,0,1,0,"smith"))&&v.Unsold!="","owner neither buys his ore nor takes it for the blade");
+v=Village.New();v.World.Hero.Give(Items.Club,1,0,0,"smith");v.World.Hero.Money=5;Meet(v,"sawyer");
+Check(v.Deal(Zhdan(v),false,Items.Club,0,1,0,"smith")&&v.World.Hero.Money==10&&Zhdan(v).Shop!.Goods.Single(s=>s.Id==Items.Club).Owner==null,"another trader becomes the owner");
+Meet(v,"sawyer");Check(v.Deal(Zhdan(v),true,Items.Club,0,1)&&v.World.Hero.Items.Single().Owner==null&&v.World.Hero.Money==2,"bought thing is the hero's own, at a loss");
+v.World.Hero.Give(Items.Axe,1,0,9,"smith");v.World.Hero.Money=9;Meet(v,"smith");Check(Free(v,()=>v.Mend(Items.Axe,0,9,true,"smith"))&&v.Shabby==null,"owner does not repair his stolen thing for money");
+// Обе местности: чужая вещь лежит на перевале, сундуков там нет.
+v=Village.New();v.World.Hero.Give(Items.Wood,1,0,0,"sawyer");v=Out(v);Check(Property.Boxes.All(b=>v.BoxAt(b.At)==null),"no town boxes on the pass");
+v.PutDown(Items.Wood,0,1,0,"sawyer");P lay31=v.Player;v=Reload(v);Check(v.Piles(lay31).Single().Owner=="sawyer"&&Json(Reload(v))==Json(v),"owner is kept on the pass after reload");
+v=Village.New();v.World.Hero.Give(Items.Axe,1,0,0,"sawyer");v.HP=1;v.Player=v.Folks.First(n=>n.Role=="wolf").At+new P(-1,0);P rip31=v.Player;while(v.HP>0)v.Wait();Check(v.Piles(rip31).Single().Owner=="sawyer","death does not change the owner");
+// Старые миры: сундуки появляются один раз, прежние вещи не краденые.
+v=Village.New();v.World.Hero.Give(Items.Axe,1);v.World.Hero.Wood=2;var old31=System.Text.Json.Nodes.JsonNode.Parse(Json(v))!.AsObject();old31["Version"]=5;old31.Remove("Boxes");v=FromJson(old31.ToJsonString());
+Check(v.Upgraded&&v.World.Hero.Items.All(s=>s.Owner==null)&&v.Inside(chest31).Count()==2,"old world gets boxes and no stolen things");
+v.Player=chest31.At+new P(-1,0);v.Fetch(chest31,Lie(v,chest31,Items.Ore),1);v=Reload(v);Check(!v.Upgraded&&Lie(v,chest31,Items.Ore).Count==1&&Json(Reload(v))==Json(v),"boxes are not refilled");

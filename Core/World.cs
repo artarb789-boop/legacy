@@ -38,32 +38,32 @@ public sealed class Life : IJsonOnDeserialized {
     [JsonInclude,JsonPropertyName("Axe"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal bool? OldAxe {get;set;}
     [JsonInclude,JsonPropertyName("Wood"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal int? OldWood {get;set;}
     public int Count(string id)=>Items.Where(s=>s.Id==id).Sum(s=>s.Count);
-    public int Count(string id,int quality,int wear=0)=>Items.Where(s=>s.Same(id,quality,wear)).Sum(s=>s.Count);
-    public void Give(string id,int count,int quality=0,int wear=0){
+    public int Count(string id,int quality,int wear=0,string? owner=null)=>Items.Where(s=>s.Same(id,quality,wear,owner)).Sum(s=>s.Count);
+    public void Give(string id,int count,int quality=0,int wear=0,string? owner=null){
         if(count<=0)return;
-        if(Items.FirstOrDefault(s=>s.Same(id,quality,wear)) is Stack own)own.Count+=count;
-        else Items.Add(new(){Id=id,Count=count,Quality=quality,Wear=wear});
+        if(Items.FirstOrDefault(s=>s.Same(id,quality,wear,owner)) is Stack own)own.Count+=count;
+        else Items.Add(new(){Id=id,Count=count,Quality=quality,Wear=wear,Owner=owner});
     }
-    public bool Lose(string id,int count,int quality,int wear=0){
-        if(count<=0||Count(id,quality,wear)<count)return false;
-        Items.First(s=>s.Same(id,quality,wear)).Count-=count;Items.RemoveAll(s=>s.Count<=0);
+    public bool Lose(string id,int count,int quality,int wear=0,string? owner=null){
+        if(count<=0||Count(id,quality,wear,owner)<count)return false;
+        Items.First(s=>s.Same(id,quality,wear,owner)).Count-=count;Items.RemoveAll(s=>s.Count<=0);
         if(Hand is string held&&Working(held)==null)Hand=null;
         if(Body is string worn&&Count(worn)==0)Body=null;
         if(Back is string pack&&Count(pack)==0)Back=null;
         return true;
     }
     // Вещь, которой герой сейчас работает: целая, лучшего качества, а из равных самая изношенная.
-    public Stack? Working(string id)=>Items.Where(s=>s.Id==id&&!s.Broken).OrderByDescending(s=>s.Quality).ThenByDescending(s=>s.Wear).FirstOrDefault();
+    public Stack? Working(string id)=>Items.Where(s=>s.Id==id&&!s.Broken).OrderByDescending(s=>s.Quality).ThenByDescending(s=>s.Wear).ThenBy(s=>s.Owner!=null).FirstOrDefault();
     // Меняет износ одной вещи. Оружие остаётся в руке, пока есть чем бить.
     public void Reset(Stack s,int wear){
-        var (id,quality,hand)=(s.Id,s.Quality,Hand);
-        if(!Lose(id,1,quality,s.Wear))return;
-        Give(id,1,quality,wear);Hand=hand!=null&&Working(hand)==null?null:hand;
+        var (id,quality,owner,hand)=(s.Id,s.Quality,s.Owner,Hand);
+        if(!Lose(id,1,quality,s.Wear,owner))return;
+        Give(id,1,quality,wear,owner);Hand=hand!=null&&Working(hand)==null?null:hand;
     }
-    // Расход материала: сперва худшее качество.
+    // Расход материала: сперва своё, затем худшее качество.
     public bool Spend(string id,int count){
         if(count<0||Count(id)<count)return false;
-        while(count>0){var s=Items.Where(s=>s.Id==id).OrderBy(s=>s.Quality).ThenByDescending(s=>s.Wear).First();int part=Math.Min(count,s.Count);Lose(id,part,s.Quality,s.Wear);count-=part;}
+        while(count>0){var s=Items.Where(s=>s.Id==id).OrderBy(s=>s.Owner!=null).ThenBy(s=>s.Quality).ThenByDescending(s=>s.Wear).First();int part=Math.Min(count,s.Count);Lose(id,part,s.Quality,s.Wear,s.Owner);count-=part;}
         return true;
     }
     public void Set(string id,int count){int has=Count(id);if(count>has)Give(id,count-has);else Spend(id,has-count);}
@@ -81,7 +81,7 @@ public sealed class Life : IJsonOnDeserialized {
     public string? Slot(string slot)=>slot==Legacy.Items.InHand?Hand:slot==Legacy.Items.OnBody?Body:Back;
     public void Fill(string slot,string? id){if(slot==Legacy.Items.InHand)Hand=id;else if(slot==Legacy.Items.OnBody)Body=id;else Back=id;}
     // Копия для примерки: сами вещи и герой не меняются.
-    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality,Wear=s.Wear})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back,Wound=Wound};
+    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality,Wear=s.Wear,Owner=s.Owner})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back,Wound=Wound};
     // Занятое место в половинах.
     [JsonIgnore] public int Used=>Items.Sum(s=>s.Count*s.Info.Weight)-Items.Where(s=>s.Info.Tool).Select(s=>s.Info).Distinct().Sum(i=>i.Weight)-Outfit(i=>i.Weight);
     // Сумма по надетому на корпус и спину. Вещь в руке место занимает, как и раньше.

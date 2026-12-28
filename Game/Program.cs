@@ -74,6 +74,7 @@ class App {
  // E и щелчок: с жителем начинается разговор, остальное выполняется сразу.
  static bool Touch(P p){
   if(world.HP>0&&world.Partner(p) is Being a&&world.Near(a)){view.OpenTalk(world,a);overlay="talk";return true;}
+  if(world.HP>0&&world.BoxAt(p) is Box box&&world.Reach(box)){view.OpenBox(world,box);overlay="bag";return false;}
   return world.Use(p);
  }
  static void Bag((bool spent,bool close) done){if(done.spent)Save();if(done.close)overlay="";Follow();}
@@ -199,6 +200,11 @@ class App {
    overlay="bag";view.OpenBag();view.BagKey(world,13);view.BagKey(world,40);Shot("Repair");overlay="bag";view.OpenBag();view.BagKey(world,40);view.BagKey(world,13);Shot("Broken");
    overlay="talk";view.OpenTalk(world,brann);Shot("RepairTalk");
    var saw=world.Folks.First(n=>n.Role=="sawyer");world.Player=saw.At+new P(0,1);overlay="trade";view.OpenTrade(saw);Shot("RepairTrade");
+   world=Village.New();kit=world.World.Hero;world.Player=new(17,10);kit.Wood=1;overlay="";view.OpenActions(new(18,10),480,300,world);Shot("ChestMenu");view.Focus=null;
+   overlay="bag";view.OpenBox(world,Property.Boxes[0]);view.BagKey(world,40);view.BagKey(world,13);Shot("ChestSteal");
+   world.Fetch(Property.Boxes[0],world.Inside(Property.Boxes[0]).Last(),2);view.OpenBox(world,Property.Boxes[0]);view.BagKey(world,65);view.BagKey(world,13);Shot("ChestReturn");
+   world.Player=new(23,40);world.Stow(Property.Boxes[2],kit.Items.First(s=>s.Id==Items.Wood),1);view.OpenBox(world,Property.Boxes[2]);view.BagKey(world,13);Shot("ChestCommon");
+   world.PutDown(Items.Ore,0,1,0,"smith");overlay="";Shot("ChestGround");
    overlay="";return;
   }
   try{

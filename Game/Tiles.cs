@@ -10,7 +10,7 @@ partial class View {
  int Texture(P p,char t){
   if(map.Town&&Village.Floor(p))return -1;
   bool trail=!map.Town&&t is 'd' or 'z' or 'U' or 'S';
-  int group=trail?16:t switch{',' or 'S' or 'G' or 'w' or 'l'=>0,'~'=>32,' ' or 'T' or 'c' or 'o' or 'O' or 'f' or 's' or 'A' or 'L' or 'x' or 'k'=>48,_=>-1};
+  int group=trail?16:t switch{',' or 'S' or 'G' or 'w' or 'l'=>0,'~'=>32,' ' or 'T' or 'c' or 'o' or 'O' or 'f' or 's' or 'A' or 'L' or 'x' or 'k' or 'C'=>48,_=>-1};
   int variant=Village.Noise(p.X,p.Y,51)%4;
   if(group<0)return -1;
   if(group==48)return group+variant;
