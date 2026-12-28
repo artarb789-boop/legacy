@@ -4,9 +4,9 @@ namespace Legacy;
 public sealed class Shop {
  public int Money {get;set;}
  public List<Stack> Goods {get;set;}=[];
- public int Count(string id,int quality)=>Goods.Where(s=>s.Same(id,quality)).Sum(s=>s.Count);
- public void Change(string id,int quality,int count){
-  if(Goods.FirstOrDefault(s=>s.Same(id,quality)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality});
+ public int Count(string id,int quality,int wear=0)=>Goods.Where(s=>s.Same(id,quality,wear)).Sum(s=>s.Count);
+ public void Change(string id,int quality,int count,int wear=0){
+  if(Goods.FirstOrDefault(s=>s.Same(id,quality,wear)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality,Wear=wear});
   s.Count+=count;if(s.Count==0)Goods.Remove(s);
  }
 }
@@ -39,9 +39,11 @@ public sealed partial class Village {
  const int Dear=8,Notable=5;
  int Haggle=>Math.Min(2,World.Hero.Level(Skills.Trading));
  // Цена за штуку, 0 — торговец этим не занимается. buy — покупает герой.
- public int Price(Being a,bool buy,string id,int quality){
+ public int Price(Being a,bool buy,string id,int quality,int wear=0){
   if(Market.All.FirstOrDefault(t=>t.Role==a.Role&&t.Id==id&&t.Quality==quality) is not Tariff t)return 0;
   int price=buy?t.Sells:t.Buys;if(price==0)return 0;
+  // Изношенное дешевле в обе стороны. Округление всегда в пользу торговца.
+  if(wear>0&&Items.Full(id,quality) is >0 and int full){int left=Math.Max(0,full-wear);price=buy?Math.Max(2,(price*left+full-1)/full):Math.Max(1,price*left/full);}
   if(buy&&price>=Dear)price-=Haggle;
   if(Forgiven(a))return buy?price+3:Math.Max(1,price-1);
   return buy&&id==Items.Board&&a.Role=="sawyer"&&Taught(a)?1:price;
@@ -49,29 +51,29 @@ public sealed partial class Village {
  // Почему с торговцем сейчас нельзя иметь дело.
  public string Closed(Being a)=>a.Shop==null?"Здесь не торгуют.":!Near(a)?"Собеседника рядом нет.":a.Role=="smith"?Refusal:"";
  // Почему сделка невозможна. Пустая строка — можно.
- public string Bar(Being a,bool buy,string id,int quality,int count){
+ public string Bar(Being a,bool buy,string id,int quality,int count,int wear=0){
   if(Closed(a) is var closed&&closed!="")return closed;
-  var hero=World.Hero;long price=Price(a,buy,id,quality);
+  var hero=World.Hero;long price=Price(a,buy,id,quality,wear);
   if(price==0)return a.Name+" этим не торгует.";
   if(count<1)return "Выбери количество.";
-  if(count>(buy?a.Shop!.Count(id,quality):hero.Count(id,quality)))return buy?"У торговца столько нет.":"При себе столько нет.";
+  if(count>(buy?a.Shop!.Count(id,quality,wear):hero.Count(id,quality,wear)))return buy?"У торговца столько нет.":"При себе столько нет.";
   if(price*count>(buy?hero.Money:a.Shop!.Money))return buy?"Не хватает монет.":$"У торговца всего {a.Shop!.Money} монет.";
   if(buy&&count>hero.Fits(id))return "В сумке нет места.";
   return buy?"":Bound(id,quality,count);
  }
  // Самая большая партия, на которую хватает товара, денег и места.
- public int Most(Being a,bool buy,string id,int quality){
-  int price=Price(a,buy,id,quality);if(price==0||a.Shop==null)return 0;
+ public int Most(Being a,bool buy,string id,int quality,int wear=0){
+  int price=Price(a,buy,id,quality,wear);if(price==0||a.Shop==null)return 0;
   var hero=World.Hero;
-  return buy?Math.Min(Math.Min(a.Shop.Count(id,quality),hero.Money/price),hero.Fits(id)):Math.Min(hero.Count(id,quality),a.Shop.Money/price);
+  return buy?Math.Min(Math.Min(a.Shop.Count(id,quality,wear),hero.Money/price),hero.Fits(id)):Math.Min(hero.Count(id,quality,wear),a.Shop.Money/price);
  }
  // Вся партия за один ход. Отказ ничего не меняет.
- public bool Deal(Being a,bool buy,string id,int quality,int count){
-  if(Bar(a,buy,id,quality,count) is var why&&why!=""){Add(why);return false;}
-  var hero=World.Hero;var shop=a.Shop!;int sum=Price(a,buy,id,quality)*count;
-  if(buy){shop.Change(id,quality,-count);hero.Give(id,count,quality);hero.Money-=sum;shop.Money+=sum;}
-  else{hero.Lose(id,count,quality);shop.Change(id,quality,count);hero.Money+=sum;shop.Money-=sum;}
-  Add($"{(buy?"Куплено":"Продано")}: {Items.Title(id,quality).ToLower()} ×{count} за {sum}. Монет: {hero.Money}.");
+ public bool Deal(Being a,bool buy,string id,int quality,int count,int wear=0){
+  if(Bar(a,buy,id,quality,count,wear) is var why&&why!=""){Add(why);return false;}
+  var hero=World.Hero;var shop=a.Shop!;int sum=Price(a,buy,id,quality,wear)*count;
+  if(buy){shop.Change(id,quality,-count,wear);hero.Give(id,count,quality,wear);hero.Money-=sum;shop.Money+=sum;}
+  else{hero.Lose(id,count,quality,wear);shop.Change(id,quality,count,wear);hero.Money+=sum;shop.Money-=sum;}
+  Add($"{(buy?"Куплено":"Продано")}: {Items.Title(id,quality,wear).ToLower()} ×{count} за {sum}. Монет: {hero.Money}.");
   // Учит только значимая сделка и только первый раз с этим товаром за жизнь, в любую сторону.
   string kind=id+quality;
   if(sum>=Notable&&hero.Traded?.Contains(kind)!=true){(hero.Traded??=[]).Add(kind);Practice(Skills.Trading);}

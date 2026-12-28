@@ -79,6 +79,9 @@ static class ActionChecks {
   // Перевязь в окне вещей: здоровому отказ без хода, раненому ход и расход.
   v=Village.New();v.World.Hero.Give(Items.Bandage,1);u.OpenBag();u.BagKey(v,13);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.World.Hero.Count(Items.Bandage)==1);
   v.HP=6;v.World.Hero.Wound=true;Check(u.BagKey(v,13)==(true,false)&&v.HP==8&&!v.World.Hero.Wound&&v.Turn==1&&v.World.Hero.Items.Count==0);
+  // Починка в окне вещей: у горна за руду, вдали от него отказ без хода.
+  v=Village.New();v.World.Hero.Give(Items.Axe,1,0,20);v.Ore=1;v.Player=new(16,24);u.OpenBag();u.BagKey(v,13);u.BagKey(v,40);Check(u.BagKey(v,13)==(false,false)&&v.Turn==0&&v.Ore==1);
+  v.Player=new(12,11);Check(u.BagKey(v,13)==(true,false)&&v.Ore==0&&v.World.Hero.Count(Items.Axe,0)==1&&v.Turn==1);
   Console.WriteLine("PASS actions");
  }
 }

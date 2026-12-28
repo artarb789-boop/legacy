@@ -38,24 +38,32 @@ public sealed class Life : IJsonOnDeserialized {
     [JsonInclude,JsonPropertyName("Axe"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal bool? OldAxe {get;set;}
     [JsonInclude,JsonPropertyName("Wood"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] internal int? OldWood {get;set;}
     public int Count(string id)=>Items.Where(s=>s.Id==id).Sum(s=>s.Count);
-    public int Count(string id,int quality)=>Items.Where(s=>s.Same(id,quality)).Sum(s=>s.Count);
-    public void Give(string id,int count,int quality=0){
+    public int Count(string id,int quality,int wear=0)=>Items.Where(s=>s.Same(id,quality,wear)).Sum(s=>s.Count);
+    public void Give(string id,int count,int quality=0,int wear=0){
         if(count<=0)return;
-        if(Items.FirstOrDefault(s=>s.Same(id,quality)) is Stack own)own.Count+=count;
-        else Items.Add(new(){Id=id,Count=count,Quality=quality});
+        if(Items.FirstOrDefault(s=>s.Same(id,quality,wear)) is Stack own)own.Count+=count;
+        else Items.Add(new(){Id=id,Count=count,Quality=quality,Wear=wear});
     }
-    public bool Lose(string id,int count,int quality){
-        if(count<=0||Count(id,quality)<count)return false;
-        Items.First(s=>s.Same(id,quality)).Count-=count;Items.RemoveAll(s=>s.Count<=0);
-        if(Hand is string held&&Count(held)==0)Hand=null;
+    public bool Lose(string id,int count,int quality,int wear=0){
+        if(count<=0||Count(id,quality,wear)<count)return false;
+        Items.First(s=>s.Same(id,quality,wear)).Count-=count;Items.RemoveAll(s=>s.Count<=0);
+        if(Hand is string held&&Working(held)==null)Hand=null;
         if(Body is string worn&&Count(worn)==0)Body=null;
         if(Back is string pack&&Count(pack)==0)Back=null;
         return true;
     }
+    // Вещь, которой герой сейчас работает: целая, лучшего качества, а из равных самая изношенная.
+    public Stack? Working(string id)=>Items.Where(s=>s.Id==id&&!s.Broken).OrderByDescending(s=>s.Quality).ThenByDescending(s=>s.Wear).FirstOrDefault();
+    // Меняет износ одной вещи. Оружие остаётся в руке, пока есть чем бить.
+    public void Reset(Stack s,int wear){
+        var (id,quality,hand)=(s.Id,s.Quality,Hand);
+        if(!Lose(id,1,quality,s.Wear))return;
+        Give(id,1,quality,wear);Hand=hand!=null&&Working(hand)==null?null:hand;
+    }
     // Расход материала: сперва худшее качество.
     public bool Spend(string id,int count){
         if(count<0||Count(id)<count)return false;
-        while(count>0){var s=Items.Where(s=>s.Id==id).MinBy(s=>s.Quality)!;int part=Math.Min(count,s.Count);Lose(id,part,s.Quality);count-=part;}
+        while(count>0){var s=Items.Where(s=>s.Id==id).OrderBy(s=>s.Quality).ThenByDescending(s=>s.Wear).First();int part=Math.Min(count,s.Count);Lose(id,part,s.Quality,s.Wear);count-=part;}
         return true;
     }
     public void Set(string id,int count){int has=Count(id);if(count>has)Give(id,count-has);else Spend(id,has-count);}
@@ -73,7 +81,7 @@ public sealed class Life : IJsonOnDeserialized {
     public string? Slot(string slot)=>slot==Legacy.Items.InHand?Hand:slot==Legacy.Items.OnBody?Body:Back;
     public void Fill(string slot,string? id){if(slot==Legacy.Items.InHand)Hand=id;else if(slot==Legacy.Items.OnBody)Body=id;else Back=id;}
     // Копия для примерки: сами вещи и герой не меняются.
-    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back,Wound=Wound};
+    public Life Trial()=>new(){Items=[..Items.Select(s=>new Stack{Id=s.Id,Count=s.Count,Quality=s.Quality,Wear=s.Wear})],Stats=Stats,Skills=Skills,Traits=Traits,Hand=Hand,Body=Body,Back=Back,Wound=Wound};
     // Занятое место в половинах.
     [JsonIgnore] public int Used=>Items.Sum(s=>s.Count*s.Info.Weight)-Items.Where(s=>s.Info.Tool).Select(s=>s.Info).Distinct().Sum(i=>i.Weight)-Outfit(i=>i.Weight);
     // Сумма по надетому на корпус и спину. Вещь в руке место занимает, как и раньше.
@@ -114,7 +122,7 @@ public sealed class Life : IJsonOnDeserialized {
     }
     // Сколько мест в сумке и сколько умеет взять с одного дерева.
     [JsonIgnore] public int Load=>Math.Max(1,3+(Stats.Strength-8)/2+Math.Min(2,Level(Legacy.Skills.Athletics))+Sum(t=>t.Load))+Outfit(i=>i.Room);
-    [JsonIgnore] public int Yield=>(Level(Legacy.Skills.Woodcutting)>0?2:1)+(Items.Any(s=>s.Id==Legacy.Items.Axe&&s.Quality>0)?1:0);
+    [JsonIgnore] public int Yield=>(Level(Legacy.Skills.Woodcutting)>0?2:1)+(Working(Legacy.Items.Axe)?.Quality>0?1:0);
     // Разовый выбор навыка из прежней версии. После загрузки переходит в Skills, в новый JSON не пишется.
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? Felled {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? Skill {get;set;}

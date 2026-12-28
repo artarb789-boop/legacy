@@ -195,6 +195,10 @@ class App {
    var yara=world.Folks.First(n=>n.Role=="villager");world.Player=yara.At+new P(0,1);overlay="talk";view.OpenTalk(world,yara);Shot("WoundTalk");
    overlay="craft";view.OpenCraft(world);view.CraftKey(world,38);Shot("CraftBandage");
    kit.Progress(Skills.Mining).Train(5,2);foreach(var s in Skills.All)kit.Progress(s.Id).Train(3,2);overlay="skills";Shot("GrowthAll");overlay="help";Shot("Help");
+   world=Village.New();kit=world.World.Hero;kit.Give(Items.Axe,1,1,41);kit.Give(Items.Axe,1,0,30);kit.Give(Items.Club,1,0,9);kit.Money=12;kit.Hand=Items.Axe;world.Ore=1;world.Player=new(12,11);var brann=world.Folks.First(n=>n.Role=="smith");brann.At=new(13,11);
+   overlay="bag";view.OpenBag();view.BagKey(world,13);view.BagKey(world,40);Shot("Repair");overlay="bag";view.OpenBag();view.BagKey(world,40);view.BagKey(world,13);Shot("Broken");
+   overlay="talk";view.OpenTalk(world,brann);Shot("RepairTalk");
+   var saw=world.Folks.First(n=>n.Role=="sawyer");world.Player=saw.At+new P(0,1);overlay="trade";view.OpenTrade(saw);Shot("RepairTrade");
    overlay="";return;
   }
   try{
@@ -205,7 +209,7 @@ class App {
    var c=new Cls{style=3,proc=Handler,instance=GetModuleHandleW(0),name="LegacyVillage04",cursor=LoadCursorW(0,32512)};
    if(RegisterClassW(ref c)==0)throw new Exception("Window registration failed");
    int sx=GetSystemMetrics(0),sy=GetSystemMetrics(1),width=Math.Min(1440,Math.Min(sx-50,(sy-110)*8/5)),height=width*5/8+35;
-   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.6.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
+   var hwnd=CreateWindowExW(0,c.name,"Наследие   •   Соль-Дол   /   0.7.0"+(playtest?"   /   плейтест":""),0x10CF0000,(sx-width)/2,(sy-height)/2,width,height,0,0,c.instance,0);
    if(hwnd==0)throw new Exception("Window creation failed");
    SetTimer(hwnd,1,80,0);
    while(GetMessageW(out var msg,0,0,0)>0)DispatchMessageW(ref msg);
