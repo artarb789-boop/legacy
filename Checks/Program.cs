@@ -775,6 +775,10 @@ v=Village.New();var yara=v.Folks.First(n=>n.Name=="Яра");Meet(v,yara.Role);
 Check(!Ask(v,yara,"heal")!.Ready&&Quiet(v,yara,"heal"),"healthy hero wastes no turn");
 v.HP=3;Check(v.Say(yara,"heal").spent&&v.HP==7,"healing by choice");
 v.Player=spotB;Check(Quiet(v,yara,"heal"),"no healing from afar");v.HP=0;v.Player=yara.At+new P(0,1);Check(!v.Near(yara)&&Quiet(v,yara,"heal"),"the dead do not talk");
+// Урок не превращается в рассказ о краже меча.
+v=Village.New();var tutor=v.Folks.First(n=>n.Role=="sawyer");v.Player=tutor.At+new P(0,1);v.Say(tutor,"lesson");v.Player=tutor.At+new P(0,1);
+Check(v.Greet(tutor).Contains("увереннее")&&!v.Greet(tutor).Contains("краж"),"pupil is greeted as a pupil");
+v.Next();v.Player=tutor.At+new P(0,1);Check(v.Greet(tutor).Contains("Дерево счёт любит"),"heir is not told about a theft that never was");
 // Прежний герой: длинное имя, своя жизнь, меч только по просьбе.
 v=Village.New(new("carpenter"));v.Sword=null;v.World.Hero.Habits[0]=2;v.World.Hero.Name="Велислав Железнобородый";v.Next();
 var forebear=Meet(v,"old");v.Greet(forebear);
