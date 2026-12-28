@@ -6,6 +6,8 @@ public sealed class Shop {
  public List<Stack> Goods {get;set;}=[];
  // Сколько ходов уже вложено в начатое изделие.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Work {get;set;}
+ // Принятый у этого торговца заказ. Отложенные под него монеты в Money не входят.
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Order? Order {get;set;}
  public int Count(string id,int quality,int wear=0)=>Goods.Where(s=>s.Same(id,quality,wear)).Sum(s=>s.Count);
  public void Change(string id,int quality,int count,int wear=0){
   if(Goods.FirstOrDefault(s=>s.Same(id,quality,wear)) is not Stack s)Goods.Add(s=new(){Id=id,Quality=quality,Wear=wear});

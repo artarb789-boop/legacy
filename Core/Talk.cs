@@ -1,6 +1,6 @@
 namespace Legacy;
-// Вариант ответа. Deed — дело, которое стоит ход. Reason — почему оно сейчас недоступно.
-public sealed record Reply(string Id,string Text,bool Deed=false,string Reason=""){
+// Вариант ответа. Deed — дело, которое стоит ход. Reason — почему оно сейчас недоступно. Terms — условие, которое видно до выбора.
+public sealed record Reply(string Id,string Text,bool Deed=false,string Reason="",string Terms=""){
  public bool Ready=>Reason=="";
 }
 // Разговор: реплики и расспросы бесплатны, вещи и ход тратит только явно выбранное дело.
@@ -45,7 +45,9 @@ public sealed partial class Village {
     list.Add(new("blade","Что скажешь о клинке?"));
     if(a.Memories.Any(m=>m.Kind=="theft"))list.Add(new("theft","Расскажи о краже"));
     if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
-    list.Add(new("axe","Как сделать топор?"));break;
+    list.Add(new("axe","Как сделать топор?"));
+    // Дела с заказом внизу: номера привычных вопросов не сдвигаются.
+    if(Refusal==""&&Claim(a)==null)Bargain(a,list);break;
    case "guard":
     if(Armed&&(Wanted||Grudge))list.Add(new("return","Вернуть клинок",true));
     list.Add(new("wanted","За что здесь ищут?"));list.Add(new("gate","Что за южными воротами?"));break;
@@ -54,7 +56,8 @@ public sealed partial class Village {
     list.Add(new("shop","Торговать",false,Owed(a)));Amend(a,list);
     if(a.Memories.Any(m=>m.Kind==Taken))list.Add(new(Taken,"Что пропало из вещей?"));
     list.Add(new("work","Как идёт работа?"));
-    list.Add(new("road","Как дойти до штольни?"));list.Add(new("boards","Как сделать доски и настил?"));break;
+    list.Add(new("road","Как дойти до штольни?"));list.Add(new("boards","Как сделать доски и настил?"));
+    if(Claim(a)==null)Bargain(a,list);break;
    case "old":
     if(TakenBy==a.Old)list.Add(new("gift","Попросить «Зарю»",true));
     list.Add(new("life","Как сложилась твоя жизнь?"));list.Add(new("blade","Где теперь клинок?"));break;
@@ -75,6 +78,9 @@ public sealed partial class Village {
   if(id=="mend"&&Shabby is Stack worn){bool done=Mend(worn.Id,worn.Quality,worn.Wear,true,worn.Owner);return (done?"«Готово, как новая. Береги инструмент».":Journal[^1],done);}
   string line;
   if(id=="back")line=Restore(a);
+  else if(id=="take")line=TakeOrder(a);
+  else if(id=="deliver")line=Deliver(a);
+  else if(id=="quit")line=Quit(a);
   else if(id=="pay")line=Repay(a);
   else if(id=="return"){GiveBack(a);line=a.Role=="guard"?"«Клинок у меня. Иди с миром».":"«Вернулся, значит. Больше так не делай».";}
   else{

@@ -1155,3 +1155,39 @@ Check(free33,"working masters do not block the way");
 v=Supply33("smith",1);while(Bran(v).Shop!.Work<3)v.Wait();Check(v.Describe(new(12,10)).Contains("куёт топор")&&v.Describe(Bran(v).At).Contains("куёт топор"),"forge shows who is at work");
 v.Player=chest31.At+new P(-1,0);Check(v.Watchers.Contains(Bran(v)),"busy smith still watches his chest");
 v=Village.New();v.Player=new(16,24);Pass33(v,50);Check(v.Describe(new(12,10)).Contains("смена через 14"),"forge tells when the smith is back");
+// Заказы мастерских.
+int Purse34(Village x)=>Coins(x)+x.Folks.Concat(x.Away.Values.SelectMany(l=>l.Folks)).Sum(n=>n.Shop?.Order?.Reserve??0);
+bool Do34(Village x,string role,string id){Meet(x,role);var a=x.Folks.First(n=>n.Role==role);return Ask(x,a,id) is {Ready:true}&&x.Say(a,id).spent;}
+// Дефицит нового мира, заказ по частям, деньги, товар в продаже.
+v=Village.New();v.World.Hero.Give(Items.Ore,1);int all34=Purse34(v);Meet(v,"smith");
+Check(v.Offer(Bran(v)) is {Count:2,Price:4,Id:Items.Ore}&&v.Offer(Zhdan(v)) is {Count:3,Price:3,Id:Items.Wood}&&v.Turn==0&&!Json(v).Contains("Reserve"),"shortage makes offers, looking is free");
+Check(Do34(v,"smith","take")&&Bran(v).Shop is {Money:12,Order:{Reserve:8,Life:0,Count:2}}&&Purse34(v)==all34&&v.Offer(Bran(v))==null,"payment is put aside");
+Check(Do34(v,"smith","deliver")&&v.World.Hero.Money==4&&v.Ore==0&&Bran(v).Shop is {Money:12,Order:{Reserve:4,Count:1,Done:1}}&&Raw33(v,forge33)==1&&Purse34(v)==all34,"part is paid at once");
+Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:false}&&Free(v,()=>v.Say(Bran(v),"deliver").spent),"nothing to deliver, nothing paid");
+v=Reload(v);Check(Json(Reload(v))==Json(v)&&v.Job(Bran(v)) is {Count:1,Reserve:4},"order is kept between deliveries");
+v=Out(v);v=Reload(v);Calm(v);Check(Home(v)&&v.Job(Bran(v)) is {Count:1},"order waits while the hero is away");
+v.World.Hero.Give(Items.Ore,1);Check(Do34(v,"smith","deliver")&&v.World.Hero.Money==8&&Bran(v).Shop is {Order:null,Money:12}&&Purse34(v)==all34,"order is finished and paid");
+Meet(v,"smith");Check(v.Offer(Bran(v))==null&&Ask(v,Bran(v),"take")==null&&Ask(v,Bran(v),"deliver")==null&&v.Greet(Bran(v)).Contains("железная руда ×2")&&!v.Greet(Bran(v)).Contains("заказ выполнен"),"enough stock, no new order, customer remembers");
+v.Player=new(16,24);Pass33(v,200);v.World.Hero.Money+=2;Meet(v,"smith");Check(Shelf33(v,forge33)==3&&Raw33(v,forge33)==0&&v.Deal(Bran(v),true,Items.Axe,0,1),"delivered ore becomes goods for sale");
+v.Next();Meet(v,"smith");Check(v.Greet(Bran(v)).Contains("Имя помню — Ивар"),"heir hears who helped");
+// Обычная продажа и заказ: каждая вещь оплачена один раз.
+v=Village.New();v.World.Hero.Give(Items.Ore,3);all34=Purse34(v);Do34(v,"smith","take");Meet(v,"smith");
+Check(v.Deal(Bran(v),false,Items.Ore,0,1)&&v.World.Hero.Money==3&&v.Job(Bran(v)) is {Count:2,Done:0}&&Do34(v,"smith","deliver")&&v.World.Hero.Money==11&&v.Ore==0&&Raw33(v,forge33)==3&&Purse34(v)==all34,"plain sale is not a delivery");
+v=Village.New();v.World.Hero.Give(Items.Ore,2);Meet(v,"smith");v.Deal(Bran(v),false,Items.Ore,0,2);Check(v.Offer(Bran(v))==null,"plain sale removes the shortage");
+v=Village.New();v.World.Hero.Give(Items.Ore,1);Meet(v,"smith");v.Deal(Bran(v),false,Items.Ore,0,1);Check(v.Offer(Bran(v)) is {Count:1},"order asks only for what is missing");
+// Отложенные монеты недоступны обычной торговле.
+v=Village.New();Bran(v).Shop!.Money=8;Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,2);Meet(v,"smith");Check(Bran(v).Shop!.Money==0&&Free(v,()=>v.Deal(Bran(v),false,Items.Ore,0,1))&&Do34(v,"smith","deliver")&&v.World.Hero.Money==8,"reserve is not spent on plain trade");
+v=Village.New();Bran(v).Shop!.Money=5;bool poor34=v.Offer(Bran(v)) is {Count:1};Bran(v).Shop!.Money=3;Check(poor34&&v.Offer(Bran(v))==null,"poor customer orders what he can pay");
+// Отказ, смерть и смена жизни возвращают остаток.
+v=Village.New();v.World.Hero.Give(Items.Ore,1);all34=Purse34(v);Do34(v,"smith","take");Do34(v,"smith","deliver");Check(Do34(v,"smith","quit")&&Bran(v).Shop is {Order:null,Money:16}&&Purse34(v)==all34&&Bran(v).Memories.Count==0,"refusal frees the rest");
+v=Village.New();Do34(v,"smith","take");Do34(v,"sawyer","take");v=Out(v);v.HP=1;var beast34=v.Folks.First(n=>n.Role=="wolf");beast34.At=v.Player+new P(0,1);while(v.HP>0)v.Wait();
+Check(v.Away[Regions.SolDol].Folks.All(n=>n.Shop?.Order==null)&&v.Away[Regions.SolDol].Folks.Sum(n=>n.Shop?.Money??0)==44,"death frees orders in another land");
+v=Village.New();Do34(v,"sawyer","take");v.Next();Check(Zhdan(v).Shop is {Order:null,Money:16}&&v.Offer(Zhdan(v)) is {Life:1,Count:3},"new life starts without old orders");
+// Чужое: хозяину его руду не сдать, при открытом деле заказов нет.
+v=Village.New();Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,1,0,0,"smith");Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:false},"owner does not pay for his own ore");
+v=Steal32(facing32,1);Meet(v,"smith");Check(Ask(v,Bran(v),"take")==null&&v.Offer(Bran(v))!=null,"no orders for a known thief");
+// Качество в заказе: видно до принятия, другое качество не принимается.
+v=Village.New();Meet(v,"smith");Check(Ask(v,Bran(v),"take") is {Terms:"обычное качество",Ready:true} offer34&&offer34.Text.Contains("×2 по 4")&&v.Turn==0&&Bran(v).Shop!.Order==null,"offer shows count, price and quality before the deal");
+Do34(v,"smith","take");v.World.Hero.Give(Items.Ore,1,1);Meet(v,"smith");
+Check(Ask(v,Bran(v),"deliver") is {Ready:false,Reason:"Нужно обычное качество."}&&Free(v,()=>v.Say(Bran(v),"deliver").spent)&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Money==0&&v.Job(Bran(v)) is {Count:2,Reserve:8,Done:0},"wrong quality costs nothing and is not taken");
+v.World.Hero.Give(Items.Ore,1);all34=Purse34(v);Meet(v,"smith");Check(Ask(v,Bran(v),"deliver") is {Ready:true} part34&&part34.Text.Contains("×1 за 4")&&Do34(v,"smith","deliver")&&v.World.Hero.Count(Items.Ore,1)==1&&v.World.Hero.Count(Items.Ore,0)==0&&v.World.Hero.Money==4&&v.Job(Bran(v)) is {Count:1,Reserve:4,Done:1}&&Raw33(v,forge33)==1&&Purse34(v)==all34,"mixed bag gives only plain ore");

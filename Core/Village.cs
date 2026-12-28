@@ -311,7 +311,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  public Being? At(P p)=>Folks.FirstOrDefault(a=>a.At==p&&a.Hp>0);
  public string Describe(P p){
   if(p==Player)return World.Hero.Name+" · ты"+(World.Hero.Wound?" · "+Hurt:"");
-  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"})+(Doing(a) is var doing&&doing!=""?" · "+doing:"");
+  if(At(p) is Being a)return a.Name+" · "+(a.Role switch{"guard"=>Wanted?"преследует тебя":"стражник","wolf"=>"хищник","smith"=>"кузнец","sawyer"=>"мастер лесопилки","old"=>"прежний герой, "+World.Lives[a.Old].Job.ToLower(),"guide"=>"травница",_=>"жительница"})+(Doing(a) is var doing&&doing!=""?" · "+doing:"")+(Job(a) is Order job?" · ждёт по заказу: "+Lot(job.Id,job.Count):"");
   if(p==Blade)return "Клинок «Заря» · урон 4";
   if(p==Relic)return "Сердце шагохода";
   if(Piles(p).FirstOrDefault() is Loot s)return $"{s.Title} ×{s.Count}"+(Piles(p).All(l=>l.Owner!=null)?" · чужое, хозяин "+Property.Name(s.Owner!):"")+(Piles(p).Count() is >1 and int kinds?$" · видов вещей: {kinds}":"")+(Marked&&p==Cache?" · тайник погибших":Graves.Contains(p)?" · у могилы":" · на земле");
@@ -441,6 +441,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  string Story(Being a,Memory m){
   bool own=m.Life==Id;string name=World.Lives[m.Life].Name;
   if(m.Kind==Taken)return Account(a,m);
+  if(m.Kind==Ordered)return Thanks(a,m);
   if(m.Kind=="return")
    return own?$"Лев: «Помню ход {m.Turn}: ты возвращаешь мне клинок».":$"Лев: «Ход {m.Turn}, мне вернули меч. Имя помню — {name}. К тебе вопросов нет».";
   string again=a.Memories.First(x=>x.Kind==m.Kind&&x.Life==m.Life)!=m?"снова ":"";
@@ -687,6 +688,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   }
  }
  void Die(){
+  CloseOrders();
   if(Armed&&TakenBy<0){Sword=Player;SwordIn=Map;}
   if(Carry){Heart=Player;HeartIn=Map;World.Key.Owner=-1;World.Key.History.Add("Сердце потеряно при гибели "+World.Hero.Name);}
   Graves.Add(Player);Spill(World.Hero,Ground,Player);World.Hero.Died=World.Month;
@@ -697,6 +699,7 @@ public sealed partial class Village : IJsonOnDeserialized {
  // Недопустимый выбор ничего не меняет.
  public bool Next(Build? build=null){
   build??=new();if(!build.Valid)return false;
+  CloseOrders();
   var old=World.Hero;
   if(HP>0){
    int idx=Id;

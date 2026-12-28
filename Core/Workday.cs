@@ -30,7 +30,7 @@ public sealed partial class Village {
   if(!Town||Trades.All.FirstOrDefault(t=>t.Bench==bench) is not Trade t||Folks.FirstOrDefault(a=>a.Role==t.Role&&a.Hp>0) is not Being a)return "";
   if(Doing(a) is var doing&&doing!="")return $" · {a.Name} {doing}";
   int phase=Local%t.Day;
-  return phase>=t.Shift?$" · {a.Name}: смена через {t.Day-phase}":Post(a,Local)==null?$" · {a.Name}: нет работы":"";
+  return phase>=t.Shift?$" · {a.Name}: смена через {t.Day-phase}":Post(a,Local)==null?" · "+a.Name+": "+(Stock(a,t)?"полка полна":"не хватает сырья"):"";
  }
  // Ответ мастера о работе: что делает, чего не хватает и где его искать.
  string Toiling(Being a){
@@ -38,7 +38,7 @@ public sealed partial class Village {
   string input=Items.Info(t.Input).Name.ToLower(),output=Items.Info(t.Output).Name.ToLower();
   string hours=raw==0||!Shelf(a,t)?$" Работаю {t.At}, смена — первые {t.Shift} ходов из каждых {t.Day}.":$" В смену я {t.At}, "+(phase<t.Shift?$"до конца ходов: {t.Shift-phase}.":$"начну через ходов: {t.Day-phase}.");
   string say=!Shelf(a,t)?$"На полке уже {output}: {shop.Count(t.Output,0)}, больше не помещу. Купи, и продолжу.":
-   raw==0?$"Нужна {input}, без неё станок стоит. Принеси, куплю по {Price(a,false,t.Input,0)}.":
+   raw==0?$"Нужна {input}, без неё станок стоит. Принеси, куплю по {Price(a,false,t.Input,0)}"+(Offer(a) is Order f?$", а по заказу {f.Price} за каждую из {f.Count}.":"."):
    phase>=t.Shift?$"Отдыхаю. Сырьё есть: {input} ×{raw}.":
    Player==t.Place?"Ты стоишь на моём рабочем месте. Отойди, и продолжу.":
    a.At==t.Place?$"Работа идёт: {output}, осталось ходов: {t.Turns-shop.Work}. Сырья в запасе: {raw}.":

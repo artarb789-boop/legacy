@@ -44,7 +44,7 @@ partial class View {
    var r=list[i];int y=AnswerTop+i*line;
    if(i==answer){R(276,y,720,line-Math.Min(4,pad),Edge);R(276,y,3,line-Math.Min(4,pad),Gold);}
    Text(284,y+pad,(i+1).ToString(),16,Gold);Text(312,y+pad,r.Text,16,r.Ready?Paper:Muted,320);
-   if(r.Deed||!r.Ready)Text(640,y+pad,r.Ready?"1 ход":r.Reason,16,r.Ready?Green:Red,350);
+   if(r.Deed||!r.Ready)Text(640,y+pad,r.Ready?"1 ход"+(r.Terms==""?"":" · "+r.Terms):r.Reason,16,r.Ready?Green:Red,350);
   }
   Text(284,656,"Цифры или стрелки   Выбор      Enter   Ответить      Esc   Уйти",16,Green);
  }

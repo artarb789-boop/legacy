@@ -93,6 +93,11 @@ static class ActionChecks {
   var said=v.Replies(wronged);int shopAt=said.FindIndex(r=>r.Id=="shop"),backAt=said.FindIndex(r=>r.Id=="back"),rowH=Math.Min(36,258/said.Count);
   Check(!said[shopAt].Ready&&u.TalkClick(v,400,390+shopAt*rowH+5,false)==(false,false)&&v.Turn==was);
   Check(u.TalkClick(v,400,390+backAt*rowH+5,false)==(true,false)&&v.Turn==was+1&&v.World.Hero.Items.Count==0&&v.Claim(wronged)==null);
+  // Заказ: взять цифрой, сдать часть щелчком, просмотр ничего не тратит.
+  v=Village.New();var buyer=v.Folks.First(n=>n.Role=="smith");v.World.Hero.Give(Items.Ore,1);v.Player=buyer.At+new P(0,1);u.OpenTalk(v,buyer);
+  int Row(string id)=>v.Replies(buyer).FindIndex(r=>r.Id==id);
+  Check(u.TalkKey(v,40)==(false,false)&&v.Turn==0&&buyer.Shop!.Order==null&&u.TalkKey(v,49+Row("take"))==(true,false)&&buyer.Shop.Order!=null);
+  v.Player=buyer.At+new P(0,1);Check(u.TalkClick(v,400,390+Row("deliver")*Math.Min(36,258/v.Replies(buyer).Count)+5,false)==(true,false)&&v.World.Hero.Money==4&&v.Turn==2);
   Console.WriteLine("PASS actions");
  }
 }
