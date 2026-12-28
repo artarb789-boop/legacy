@@ -1404,3 +1404,13 @@ Console.WriteLine($"    вольный дровосек: ход {v.Turn}, сру
 Check(earned38>=10&&v.HP==10&&!v.Restored&&v.Thefts==0,"free life can earn a new axe by honest work");
 // Дорога домой: от штольни до указателя без настила и вещей.
 v=Out(Village.New());v.Folks.Clear();v.Player=Village.Dir.Select(d=>Regions.Journal+d).First(p=>v.Passable(p));Check(Flood38(v).Contains(Regions.PassSign+new P(0,1))&&v.World.Hero.Items.Count==0,"way home is dry and needs no things");
+// Повтор команды с устаревшим выбором: вещь уже не та, расходов быть не должно.
+Village Twin54(){var x=Village.New();x.Player=new(12,11);x.Ore=1;x.Craft("axe");x.World.Hero.Reset(x.World.Hero.Items.Single(),20);x.World.Hero.Give(Items.Axe,1,0,20);return x;}
+v=Twin54();v.Ore=2;Check(v.Mend(Items.Axe,0,20,false,null,Tale.None)&&v.Ore==1&&Free(v,()=>v.Mend(Items.Axe,0,20,false,null,Tale.None))&&v.World.Hero.Items.Where(s=>s.Id==Items.Axe).Select(s=>s.Wear).Order().SequenceEqual([0,20]),"stale repair of an unsigned thing costs nothing");
+v=Twin54();v.Ore=2;var tale54=v.World.Hero.Items.First(s=>s.Tale!=null).Past;Check(v.Mend(Items.Axe,0,20,false,null,tale54)&&Free(v,()=>v.Mend(Items.Axe,0,20,false,null,tale54))&&v.Ore==1,"stale repair with a known story costs nothing");
+v=Twin54();v.World.Hero.Money=20;var bran54=v.Folks.First(a=>a.Role=="smith");bran54.At=new(13,11);tale54=v.World.Hero.Items.First(s=>s.Tale!=null).Past;
+Check(v.Mend(Items.Axe,0,20,true,null,tale54)&&v.World.Hero.Money<20,"paid repair of the chosen thing");bran54.At=new(13,11);
+Check(v.Near(bran54)&&Free(v,()=>v.Mend(Items.Axe,0,20,true,null,tale54)),"stale paid repair takes no coins");
+Check(v.Mend(Items.Axe,0,20,true)&&v.World.Hero.Items.Single(s=>s.Id==Items.Axe&&s.Tale==null).Wear==0,"repair without a named story still finds the thing");
+v=Twin54();Check(Free(v,()=>v.PutDown(Items.Axe,0,1,20,null,new Tale{Maker=7})),"stale thing cannot be put down");
+v=Twin54();saw37=Zhdan(v);v.Player=saw37.At+new P(0,1);Check(Free(v,()=>v.Deal(saw37,false,Items.Axe,0,1,20,null,new Tale{Maker=7})),"stale thing cannot be sold");
