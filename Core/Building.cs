@@ -26,6 +26,8 @@ public sealed class Site {
 public sealed partial class Village {
  // Постройки этой местности, остальные лежат в Away. null — ещё ничего не построено.
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Site>? Built {get;set;}
+ // Постройки всех местностей.
+ IEnumerable<Site> Sites=>(Built??[]).Concat(Away.Values.SelectMany(a=>a.Built??[]));
  public Site? BuiltAt(P p)=>Built?.FirstOrDefault(s=>s.At==p);
  // Где жители останавливаются по распорядку из Advance. Их места, вход и появление героя не застраивают.
  public static readonly P[] Stands=[Spawn,new(13,12),new(22,18),new(16,14),new(21,17),new(12,17),new(11,22),new(18,19),new(8,42),new(14,12),new(23,19),new(18,16),..Trades.All.Select(t=>t.Place)];

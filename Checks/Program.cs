@@ -1268,3 +1268,7 @@ v.Player=Regions.PassSign+new P(0,1);Check(!v.Name(mark36),"no renaming from afa
 // Склад прежней жизни можно осмотреть, но не взять.
 v=Camp36();v.World.Hero.Wood=2;v.Stow(Crate36(v),Own36(v,Items.Wood),2);v.Next();Out(v);v.HP=10;v.Player=camp35;v.Folks.RemoveAll(n=>n.At==camp35);
 Check(v.Inside(Crate36(v)).Any()&&v.Reach(Crate36(v))&&Free(v,()=>v.Fetch(Crate36(v),v.Inside(Crate36(v)).First(),1))&&v.Sources(club36).Count==1&&!v.Bench&&v.Camps.Count==0&&v.Barred(Crate36(v))=="Это склад прежнего героя.","heir sees the old store but has no right to it");
+// Возмещённая вещь в ящике лагеря больше не чужая, даже если лагерь на другой карте.
+v=Camp36();v.World.Hero.Give(Items.Ore,1,0,0,"smith");v.Stow(Crate36(v),Own36(v,Items.Ore),1);v.Player=Regions.PassSign+new P(0,1);v.Use(Regions.PassSign);
+var smith36=v.Folks.First(a=>a.Role=="smith");smith36.Memories.Add(new(){Kind=Village.Taken,Life=v.Id,Turn=v.Turn,Owner="smith",Goods=[new(){Id=Items.Ore,Count=1}]});v.Player=smith36.At+new P(0,1);v.World.Hero.Money=20;
+Check(v.Say(smith36,"pay").spent&&v.Claim(smith36)==null&&v.Away[pass].Built!.First(s=>s.Id=="crate").Items!.Single() is {Id:Items.Ore,Count:1,Owner:null},"paid goods in the camp crate are no longer stolen");
