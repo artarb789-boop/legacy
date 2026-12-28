@@ -23,6 +23,7 @@ public sealed partial class Village {
   if(smith){
    if(!Folks.Any(a=>a.Role=="smith"&&Near(a)))return "Подойди к Брану.";
    if(s.Owner=="smith")return "Это вещь Брана.";
+   if(Owed(Folks.First(a=>a.Role=="smith"&&Near(a))) is var owed&&owed!=""&&Refusal=="")return owed;
    return Refusal!=""?Refusal:hero.Money<Fee(s)?$"Не хватает монет: нужно {Fee(s)}.":"";
   }
   if(!Beside('F'))return "Встань вплотную к горну.";

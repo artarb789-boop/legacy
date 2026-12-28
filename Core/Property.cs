@@ -9,6 +9,7 @@ public static class Property {
   new("sawyer","Склад Ждана","sawyer",new(10,37)),
   new("common","Общий ящик","",new(24,40))];
  public static string Name(string owner)=>owner switch{"smith"=>"Бран","sawyer"=>"Ждан",_=>owner};
+ public static string Of(string owner)=>owner switch{"smith"=>"Брана","sawyer"=>"Ждана",_=>owner};
  public static string Whose(string owner)=>owner switch{"smith"=>"Это вещь Брана.","sawyer"=>"Это вещь Ждана.",_=>"Это чужая вещь."};
  // Личное добро хозяев. Товар лавок лежит отдельно, в Being.Shop.
  public static List<Stack> Fresh(string id)=>id switch{
@@ -32,8 +33,9 @@ public sealed partial class Village {
   if(count<1||World.Hero.Count(id,quality,wear,owner)<count)return false;
   if(Unfit(b,s,count) is var why&&why!=""){Add(why);return false;}
   World.Hero.Lose(id,count,quality,wear,owner);
-  var list=Boxes![b.Id];
-  if(list.FirstOrDefault(x=>x.Same(id,quality,wear,owner)) is Stack pile)pile.Count+=count;else list.Add(new(){Id=id,Count=count,Quality=quality,Wear=wear,Owner=owner});
+  Put(Boxes![b.Id],new(){Id=id,Quality=quality,Wear=wear},count,owner);
+  // Хозяин находит вещь на месте, даже если возврата никто не видел.
+  if(b.Owner!="")Settle(b.Owner,id,quality,count);
   Add($"{(b.Owner!=""?"Возвращено":"Положено")}: {Items.Title(id,quality,wear).ToLower()} ×{count}. {b.Name}. {Burden}");Advance();return true;
  }
  // Берёт сколько помещается, но не больше count. Чужая вещь остаётся чужой и в сумке.
@@ -44,6 +46,7 @@ public sealed partial class Village {
   var (id,quality,wear,owner)=(s.Id,s.Quality,s.Wear,s.Owner);
   pile.Count-=take;if(pile.Count==0)Boxes[b.Id].Remove(pile);
   World.Hero.Give(id,take,quality,wear,owner);
-  Add($"{(owner==null?"Взято":"Взято без спроса")}: {Items.Title(id,quality,wear).ToLower()} ×{take}. {(owner!=null?Property.Whose(owner)+" ":"")}{Burden}");Advance();return true;
+  string seen=owner==null?"":Property.Whose(owner)+" "+Witnessed(owner,id,quality,take,b.Owner!=owner);
+  Add($"{(owner==null?"Взято":"Взято без спроса")}: {Items.Title(id,quality,wear).ToLower()} ×{take}. {seen}{Burden}");Advance();return true;
  }
 }

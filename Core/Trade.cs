@@ -49,7 +49,7 @@ public sealed partial class Village {
   return buy&&id==Items.Board&&a.Role=="sawyer"&&Taught(a)?1:price;
  }
  // Почему с торговцем сейчас нельзя иметь дело.
- public string Closed(Being a)=>a.Shop==null?"Здесь не торгуют.":!Near(a)?"Собеседника рядом нет.":a.Role=="smith"?Refusal:"";
+ public string Closed(Being a)=>a.Shop==null?"Здесь не торгуют.":!Near(a)?"Собеседника рядом нет.":a.Role=="smith"&&Refusal!=""?Refusal:Owed(a);
  // Почему сделка невозможна. Пустая строка — можно.
  public string Bar(Being a,bool buy,string id,int quality,int count,int wear=0,string? owner=null){
   if(Closed(a) is var closed&&closed!="")return closed;
