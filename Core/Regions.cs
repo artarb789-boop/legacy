@@ -9,6 +9,7 @@ public sealed class Area {
  public HashSet<P> Stumps {get;set;}=[];
  public HashSet<P> Planks {get;set;}=[];
  public List<Loot> Ground {get;set;}=[];
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public List<Site>? Built {get;set;}
 }
 public static class Regions {
  // ID попадают в сохранения, менять их нельзя.

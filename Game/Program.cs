@@ -86,6 +86,7 @@ class App {
   if(overlay=="bag"&&world.HP>0){Bag(view.BagKey(world,k));return;}
   if(overlay=="trade"&&world.HP>0){Bag(view.TradeKey(world,k));return;}
   if(overlay=="talk"&&world.HP>0){Bag(view.TalkKey(world,k));return;}
+  if(overlay=="build"&&world.HP>0){Bag(view.BuildKey(world,k));return;}
   if(overlay=="craft"&&world.HP>0){Bag(view.CraftKey(world,k));return;}
   if(world.HP==0){if(k==13)Create("dead");else if(k==27)PostQuitMessage(0);return;}
   if(k==27){overlay=overlay==""?"menu":"";return;}
@@ -133,6 +134,7 @@ class App {
       if(m==513&&view.PickCreation(mx,my) is var (column,row)){if(column<0)Begin();else view.Creation.Pick(column,row);}
       return 0;
      }
+     if(overlay=="build"&&world.HP>0){hover=null;if(m==512)view.BuildPoint(world,mx,my);else Bag(view.BuildClick(world,mx,my,m==516));return 0;}
      if(overlay is "bag" or "craft" or "talk" or "trade"&&world.HP>0){
       hover=null;if(m!=512)Bag(overlay=="bag"?view.BagClick(world,mx,my,m==516):overlay=="talk"?view.TalkClick(world,mx,my,m==516):overlay=="trade"?view.TradeClick(world,mx,my,m==516):view.CraftClick(world,mx,my,m==516));return 0;
      }
@@ -217,6 +219,9 @@ class App {
    view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="take"));world.Player=victim.At+new P(0,1);Shot("OrderTaken");
    view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="deliver"));world.Player=victim.At+new P(0,1);Shot("OrderPart");
    world.World.Hero.Give(Items.Ore,1);view.TalkKey(world,49+world.Replies(victim).FindIndex(r=>r.Id=="deliver"));world.Player=victim.At+new P(0,1);view.OpenTalk(world,victim);Shot("OrderThanks");overlay="";
+   world=Village.New();kit=world.World.Hero;kit.Give(Items.Board,6);world.Player=new(16,24);overlay="craft";view.OpenCraft(world);Shot("BuildCraft");overlay="build";view.OpenBuild(world);Shot("BuildPlace");
+   view.BuildKey(world,38);Shot("BuildRoad");view.OpenBuild(world);world.Build("crate",new(17,24));overlay="";view.OpenActions(new(17,24),640,400,world);Shot("BuildMenu");view.Focus=null;overlay="build";view.OpenBuild(world,new(17,24));Shot("BuildRaze");
+   overlay="";world.Player=Village.Gate+new P(0,-1);world.Use(Village.Gate);kit.Give(Items.Board,6);world.Player=new(26,12);foreach(var id in new[]{"crate","bench"})world.Build(id,Village.Dir.Select(d=>world.Player+d).First(q=>world.Unsuited(q)==""));Shot("BuildCamp");overlay="map";Shot("BuildMap");overlay="";
    overlay="";return;
   }
   try{

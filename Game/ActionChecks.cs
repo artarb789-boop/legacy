@@ -98,6 +98,17 @@ static class ActionChecks {
   int Row(string id)=>v.Replies(buyer).FindIndex(r=>r.Id==id);
   Check(u.TalkKey(v,40)==(false,false)&&v.Turn==0&&buyer.Shop!.Order==null&&u.TalkKey(v,49+Row("take"))==(true,false)&&buyer.Shop.Order!=null);
   v.Player=buyer.At+new P(0,1);Check(u.TalkClick(v,400,390+Row("deliver")*Math.Min(36,258/v.Replies(buyer).Count)+5,false)==(true,false)&&v.World.Hero.Money==4&&v.Turn==2);
+  // Строительство: окно ремесла и меню открывают режим, просмотр бесплатный, Enter и щелчок строят и разбирают.
+  v=Village.New();v.Player=new(16,24);v.World.Hero.Give(Items.Board,4);u.OpenCraft(v);
+  Check(u.CraftKey(v,66)==(false,false)&&u.Request=="build");u.Request="";
+  Check(u.CraftClick(v,300,612,false)==(false,false)&&u.Request=="build");u.Request="";
+  Check(u.BuildKey(v,38)==(false,false)&&u.BuildKey(v,13)==(false,false)&&u.BuildKey(v,9)==(false,false)&&u.BuildKey(v,49)==(false,false)&&v.Turn==0&&v.Built==null);
+  Check(u.BuildKey(v,39)==(false,false)&&u.BuildKey(v,13)==(true,true)&&v.Turn==1&&v.BuiltAt(new(17,24))?.Id=="crate"&&v.World.Hero.Count(Items.Board)==2);
+  u.OpenActions(new(17,24),600,400,v);Check(u.Choose(v)&&v.Built==null&&v.World.Hero.Count(Items.Board)==3&&v.Turn==2);
+  u.OpenActions(new(17,24),600,400,v);Check(!u.Choose(v)&&u.Request=="build"&&v.Turn==2);u.Request="";
+  u.Draw(v,1,null,"build");int bx=0,by=0;for(int i=0;i<24*16;i++)if(u.Pick(i%24*40+20,84+i/24*40)==new P(17,24))(bx,by)=(i%24*40+20,84+i/24*40);
+  Check(u.BuildClick(v,bx+200,by,false)==(false,false)&&u.BuildClick(v,bx,by,true)==(false,true)&&v.Turn==2);
+  Check(u.BuildClick(v,bx,by,false)==(true,true)&&v.BuiltAt(new(17,24))!=null&&v.Turn==3);
   Console.WriteLine("PASS actions");
  }
 }

@@ -123,7 +123,8 @@ partial class View {
   string hint=sel is P h?v.Describe(h)+(h.Dist(p)<=1&&(v.Nearby()==h||v.At(h)!=null||v.Workable(h))?"   ·   "+v.Verb(h):""):"ПКМ — меню действий. Подойди к предмету вплотную.";
   Text(23,717,hint,18,Paper,918);
   Text(23,757,"WASD   Идти      E   "+(v.Nearby() is P q2?v.Verb(q2):"Действие")+"      Пробел   Ждать      G   Бросить меч      Esc   Меню",16,Green,920);
-  if(popup!=""||v.HP==0)Overlay(v,popup=="create"?popup:v.HP==0?"dead":popup);
+  if(popup=="build"&&v.HP>0)DrawBuild(v);
+  else if(popup!=""||v.HP==0)Overlay(v,popup=="create"?popup:v.HP==0?"dead":popup);
  }
  static string[] Bag(Village v){
   var hero=v.World.Hero;
@@ -156,7 +157,7 @@ partial class View {
   if(kind=="map"){
    for(int y=0;y<v.Land.H;y++)for(int x=0;x<v.Land.W;x++){
     var q=new P(x,y);
-    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,'C'=>0xf0c98a,'r'=>0x2f3536,'d'=>0xb19262,'z'=>0x918b7a,'m' or 'e' or 'v'=>0x5d4c3e,_=>0x506349};
+    int c=v.TileAt(q) switch{'T'=>0x203f33,'~'=>0x33728a,'#'=>0xab9676,',' or '+'=>0xb19262,'n'=>0x7a4024,'f' or 'L'=>0x8c7048,'C' or 'K' or 'V'=>0xf0c98a,'r'=>0x2f3536,'d'=>0xb19262,'z'=>0x918b7a,'m' or 'e' or 'v'=>0x5d4c3e,_=>0x506349};
     if(v.Marked&&q==Village.Cache||q==v.Blade||v.Spot(q,Village.Mine)||v.TileAt(q)=='j')c=Gold;
     if(v.Spot(q,Village.Altar)||q==v.Relic)c=0x45ffee;
     if(v.TileAt(q) is 'W' or 'G' or 'U'||!v.Town&&v.TileAt(q)=='S')c=Green;
@@ -167,10 +168,10 @@ partial class View {
    Frame(280+v.Player.X*9,162+v.Player.Y*9,17,17,0xffffff);
    int ym=166;
    void Note(string head,string text,int color){Text(766,ym,head,16,color);ym=Wrap(766,ym+21,text,250,16,Muted)+8;}
-   Note("Белая рамка","ты",Paper);
+   Note("Белая рамка",v.Town||v.Built==null?"ты":"ты, светлые клетки — постройки",Paper);
    if(v.Town){
    Note("Золото",v.Marked?"руда, меч и тайник у тракта":"руда и меч",Gold);Note("Бирюза","сердце и колокол",0x45ffee);
-   Note("Зелёный","лесопилка и южные ворота",Green);Note("Светлый","сундуки и общий ящик",0xf0c98a);Note("Розовый","прежний герой",0xff81fc);
+   Note("Зелёный","лесопилка и южные ворота",Green);Note("Светлый",v.Built==null?"сундуки и общий ящик":"сундуки и постройки",0xf0c98a);Note("Розовый","прежний герой",0xff81fc);
    Note("Север","кузница",Paper);Note("Восток","руины за рекой",Paper);Note("Юг","слобода, жилой ряд и ворота на Железный перевал",Paper);
    }else{
     Note("Зелёный","указатели, северный ведёт в Соль-Дол",Green);Note("Золото","журнал в штольне",Gold);
