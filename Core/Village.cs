@@ -51,8 +51,9 @@ public sealed partial class Village : IJsonOnDeserialized {
  public static readonly P[] Dir=[new(0,-1),new(-1,0),new(1,0),new(0,1)];
  public static readonly string[] Names=["Ивар","Мира","Велес","Рада","Горан","Лада","Эрик","Злата"];
  // Версия устройства мира: 0 — сохранения 0.4, 1 — появилась слобода, 2 — вторая местность,
- // 3 — прежние герои не перекрывают проходы, 4 — вещи лежат стопками, 5 — у торговцев появилось снаряжение, 6 — сундуки и чужие вещи.
- public const int Layout=6;
+ // 3 — прежние герои не перекрывают проходы, 4 — вещи лежат стопками, 5 — у торговцев появилось снаряжение, 6 — сундуки и чужие вещи,
+ // 7 — постройки, история вещей и выбор цели: содержимое мира прежнее, но файл нужно скопировать до перезаписи.
+ public const int Layout=7;
  public int Version {get;set;}
  // Местность героя. Жители, могилы, пни и настил ниже относятся к ней, остальные местности лежат в Away.
  public string Map {get;set;}=Regions.SolDol;
@@ -215,10 +216,10 @@ public sealed partial class Village : IJsonOnDeserialized {
  // Местность, где остался меч: на земле или у прежнего героя. null — меч при герое.
  [JsonIgnore] public string? SwordAt=>TakenBy>=0?(Folks.Any(a=>a.Old==TakenBy)?Map:Away.FirstOrDefault(k=>k.Value.Folks.Any(a=>a.Old==TakenBy)).Key??Map):Sword==null?null:SwordIn;
  [JsonIgnore] public string? HeartAt=>Heart==null?null:HeartIn;
- [JsonIgnore] public string Goal{get{
-  if(HP<=0)return "Enter — начать новую жизнь";
+ // Подсказка о колоколе.
+ string Quest{get{
   if(!Town)return Carry?"Верни сердце к колоколу в Соль-Доле. Выход на севере.":!Read?"Найди заброшенную штольню на юге. Выход на севере.":"Возвращайся в Соль-Дол. Выход на севере.";
-  if(Restored)return "Колокол снова звучит. Попробуй сменить героя.";
+  if(Restored)return "Колокол снова звучит. Другую цель можно выбрать в журнале.";
   if(Carry)return "Верни сердце к колоколу в деревне.";
   if(HeartAt is string h&&h!=Map)return $"Сердце осталось {Regions.Get(h).Where}. Выход — южные ворота.";
   if(Armed)return "За мостом на востоке найди сердце в руинах.";
@@ -741,7 +742,7 @@ public sealed partial class Village : IJsonOnDeserialized {
   // Новый герой приходит в Соль-Дол. Прежняя местность замирает вместе с оставшимся там героем.
   if(!Town)Enter(Regions.SolDol,Away[Regions.SolDol]);
   World.Retire(Heir,0);World.Hero.Begin(build);
-  HP=10;Wanted=false;Facing=default;
+  HP=10;Wanted=false;Facing=default;Chosen=null;
   Player=Enumerable.Range(0,W*H).Select(n=>new P(n%W,n/W)).Where(p=>Passable(p)&&At(p)==null).MinBy(p=>p.Dist(Spawn));
   Add("Жизнь "+(Id+1)+". "+World.Hero.Name+" прибывает в "+World.Here.Name+".");return true;
  }

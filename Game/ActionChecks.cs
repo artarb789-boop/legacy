@@ -124,6 +124,10 @@ static class ActionChecks {
    if(menu){u.OpenActions(new(17,24),600,400,v);Check(u.Choose(v));}else{u.OpenBuild(v,new(17,24));Check(u.BuildKey(v,78)==(true,false));}
    Check(v.Turn==still+1&&v.Camps.Count==1&&v.Unrazable(new(17,24))=="");
   }
+  // Журнал: недоступная цель не выбирается, выбор бесплатный, мышь и клавиши равноправны.
+  v=Village.New();u.OpenJournal(v);Check(u.JournalKey(v,49)==(false,false)&&v.Chosen==null&&u.JournalKey(v,52)==(true,false)&&v.Chosen=="free"&&v.Turn==0);
+  Check(u.JournalKey(v,38)==(false,false)&&u.JournalKey(v,13)==(true,false)&&v.Chosen=="bell"&&u.JournalClick(v,400,184+3*30+10,false)==(true,false)&&v.Chosen=="free"&&u.JournalKey(v,74)==(false,true)&&v.Turn==0);
+  Check(View.Button(1000,745)==73&&View.Button(1150,745)==67&&View.Button(1000,770)==75&&View.Button(1150,770)==76&&View.Button(1200,305)==74&&View.Button(1000,30)==77&&View.Button(1150,30)==112&&View.Button(500,300)==0);
   Console.WriteLine("PASS actions");
  }
 }
